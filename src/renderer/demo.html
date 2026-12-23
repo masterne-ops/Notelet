@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaCloud 智能运维工作台 — 演示页面</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f6f8fb;
+      color: #0f172a;
+      line-height: 1.5;
+    }
+    header.top-nav {
+      height: 64px;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      color: #0f172a;
+    }
+    .brand-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+    }
+    .nav-links {
+      display: flex;
+      gap: 24px;
+      font-size: 14px;
+      color: #475569;
+    }
+    .nav-links a { text-decoration: none; color: inherit; }
+    .nav-links a.active { color: #2563eb; font-weight: 600; }
+    /* Intentional minor UI flaw: cramped button padding */
+    .btn-primary {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 36px 28px 80px;
+    }
+    .hero {
+      background: linear-gradient(125deg, #0f172a 0%, #1e293b 65%, #1d4ed8 100%);
+      color: #fff;
+      border-radius: 20px;
+      padding: 40px 44px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 32px;
+      margin-bottom: 28px;
+    }
+    .hero h1 {
+      font-size: 32px;
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+    }
+    /* Intentional minor UI flaw: low contrast subtitle */
+    .hero-subtitle {
+      color: #475569;
+      font-size: 15px;
+      max-width: 520px;
+      margin-bottom: 22px;
+    }
+    .hero-actions {
+      display: flex;
+      gap: 12px;
+    }
+    .hero-btn-main {
+      background: #38bdf8;
+      color: #082f49;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .hero-btn-ghost {
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .hero-metric {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 18px 24px;
+      min-width: 220px;
+    }
+    .hero-metric .label { font-size: 12px; color: #94a3b8; }
+    .hero-metric .val { font-size: 30px; font-weight: 700; margin-top: 4px; color: #4ade80; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 20px 22px;
+    }
+    .stat-card .title { font-size: 13px; color: #64748b; }
+    .stat-card .num { font-size: 28px; font-weight: 700; margin: 6px 0; }
+    .stat-card .trend { font-size: 12px; color: #16a34a; }
+    .stat-card .trend.warn { color: #dc2626; }
+    .table-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .table-head {
+      padding: 18px 22px;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .table-head h2 { font-size: 16px; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 14px 22px; border-bottom: 1px solid #f1f5f9; }
+    th { font-size: 12px; color: #64748b; font-weight: 600; background: #f8fafc; }
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.err { background: #fee2e2; color: #991b1b; }
+    .demo-hint {
+      margin-top: 24px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: #eff6ff;
+      border: 1px dashed #93c5fd;
+      color: #1e40af;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header class="top-nav">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <span>NovaCloud 运维台</span>
+    </div>
+    <nav class="nav-links">
+      <a href="#/overview" class="active" data-tab="overview">总览看板</a>
+      <a href="#/nodes" data-tab="nodes">边缘节点</a>
+      <a href="#/alerts" data-tab="alerts">告警中心</a>
+      <a href="#/settings" data-tab="settings">系统设置</a>
+    </nav>
+    <button class="btn-primary">立即新建部署任务</button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <h1>全链路设备状态一屏掌控</h1>
+        <p class="hero-subtitle">实时汇聚全国 128 个边缘网关的心跳、带宽与推理延迟指标，异常秒级定位并自动触发修复预案。</p>
+        <div class="hero-actions">
+          <button class="hero-btn-main">发起一键巡检</button>
+          <button class="hero-btn-ghost">查看接入文档</button>
+        </div>
+      </div>
+      <div class="hero-metric">
+        <div class="label">当前在线可用率</div>
+        <div class="val">99.94%</div>
+      </div>
+    </section>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="title">在线边缘节点</div>
+        <div class="num">126 / 128</div>
+        <div class="trend">较昨日新增 4 台</div>
+      </div>
+      <div class="stat-card">
+        <div class="title">平均推理延迟</div>
+        <div class="num">42 ms</div>
+        <div class="trend">低于阈值 18%</div>
+      </div>
+      <div class="stat-card">
+        <div class="title">待处理高优告警</div>
+        <div class="num">3 条</div>
+        <div class="trend warn">华东区 2 台离线超时</div>
+      </div>
+    </section>
+
+    <section class="table-card">
+      <div class="table-head">
+        <h2>最近部署节点状态</h2>
+        <span style="font-size: 12px; color: #94a3b8;">每 30 秒自动刷新</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>节点名称</th>
+            <th>所属区域</th>
+            <th>当前版本</th>
+            <th>状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>gw-hangzhou-01</td>
+            <td>浙江 · 杭州</td>
+            <td>v2.4.1</td>
+            <td><span class="badge ok">运行正常</span></td>
+          </tr>
+          <tr>
+            <td>gw-shanghai-04</td>
+            <td>上海 · 浦东</td>
+            <td>v2.4.0</td>
+            <td><span class="badge err">心跳超时</span></td>
+          </tr>
+          <tr>
+            <td>gw-shenzhen-09</td>
+            <td>广东 · 深圳</td>
+            <td>v2.4.1</td>
+            <td><span class="badge ok">运行正常</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div class="demo-hint">
+      💡 <strong>试用提示：</strong>按 <code>A</code> 键进入贴纸条模式点选或拖框写问题；再按 <code>A</code> 切回浏览，点顶部「<strong>边缘节点</strong>」或「<strong>告警中心</strong>」切换到下一页继续贴（自动编成 <code>P2-1</code>、<code>P3-1</code>），最后点右侧「<strong>一键导出全部页面 ZIP</strong>」！
+    </div>
+  </main>
+
+  <script>
+    const PAGES = {
+      overview: {
+        title: 'NovaCloud 运维台 — 总览看板',
+        h1: '全链路设备状态一屏掌控',
+        sub: '实时汇聚全国 128 个边缘网关的心跳、带宽与推理延迟指标，异常秒级定位并自动触发修复预案。',
+        btn: '发起一键巡检',
+        metricLabel: '当前在线可用率',
+        metricVal: '99.94%',
+        tableTitle: '最近部署节点状态'
+      },
+      nodes: {
+        title: 'NovaCloud 运维台 — 边缘节点管理',
+        h1: '边缘节点集群与固件灰度',
+        sub: '支持按华东、华南、华北分组下发镜像更新，实时监控 CPU、NPU 温度与离线重连次数。',
+        btn: '批量升级固件',
+        metricLabel: '已升级至 v2.4.1',
+        metricVal: '92.1%',
+        tableTitle: '全部边缘网关列表'
+      },
+      alerts: {
+        title: 'NovaCloud 运维台 — 告警中心',
+        h1: '实时异常告警与根因定位',
+        sub: '自动收敛抖动告警并关联最近一次配置变更，减少值班工程师重复排查时间。',
+        btn: '全部标记已读',
+        metricLabel: '今日自动自愈率',
+        metricVal: '84.6%',
+        tableTitle: '待响应告警事件'
+      },
+      settings: {
+        title: 'NovaCloud 运维台 — 系统设置',
+        h1: '团队权限与告警通道配置',
+        sub: '配置飞书机器人 Webhook、Webhook 重试策略及审计日志留存周期。',
+        btn: '保存当前配置',
+        metricLabel: '已接入通知渠道',
+        metricVal: '4 个',
+        tableTitle: '已配置通知机器人'
+      }
+    };
+
+    function applyRoute() {
+      const key = (location.hash || '#/overview').replace(/^#\/?/, '') || 'overview';
+      const data = PAGES[key] || PAGES.overview;
+      document.title = data.title;
+      document.querySelector('.hero h1').textContent = data.h1;
+      document.querySelector('.hero-subtitle').textContent = data.sub;
+      document.querySelector('.hero-btn-main').textContent = data.btn;
+      document.querySelector('.hero-metric .label').textContent = data.metricLabel;
+      document.querySelector('.hero-metric .val').textContent = data.metricVal;
+      document.querySelector('.table-head h2').textContent = data.tableTitle;
+      document.querySelectorAll('.nav-links a').forEach((a) => {
+        a.classList.toggle('active', a.dataset.tab === key);
+      });
+    }
+    window.addEventListener('hashchange', applyRoute);
+    applyRoute();
+  </script>
+</body>
+</html>

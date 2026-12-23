@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notelet · 小纸条 — AI 视觉批注浏览器</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Chrome Toolbar -->
+    <header class="toolbar">
+      <div class="toolbar-left">
+        <div class="nav-group">
+          <button id="btn-back" class="icon-btn" title="后退" disabled>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12.5 4.5 7 10l5.5 5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button id="btn-forward" class="icon-btn" title="前进" disabled>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7.5 4.5 13 10l-5.5 5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button id="btn-reload" class="icon-btn" title="刷新 (⌘R)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15.8 10a5.8 5.8 0 1 1-1.6-4" stroke-linecap="round"/><path d="M15.8 3.8v2.8H13" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <button id="btn-open-file" class="chip-btn" title="导入 HTML / PDF / Word / Excel / PPT / 图片（支持直接拖入窗口）">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6.2A1.7 1.7 0 0 1 4.7 4.5h3.5l1.6 1.7h5.5A1.7 1.7 0 0 1 17 7.9v6.4a1.7 1.7 0 0 1-1.7 1.7H4.7A1.7 1.7 0 0 1 3 14.3V6.2Z"/></svg>
+          <span>导入文件</span>
+        </button>
+      </div>
+
+      <!-- Omnibox -->
+      <form id="url-form" class="omnibox-wrap">
+        <div class="omnibox">
+          <span id="loading-dot" class="loading-dot hidden"></span>
+          <input
+            id="url-input"
+            type="text"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="输入网址（如 localhost:3000），或拖入 PDF / Word / Excel / PPT / 图片 / HTML…"
+          />
+          <button type="submit" class="omnibox-go" title="打开">前往</button>
+        </div>
+      </form>
+
+      <!-- Viewport & Mode Controls -->
+      <div class="toolbar-right">
+        <div class="segmented" id="viewport-switcher" title="切换视口宽度">
+          <button type="button" class="seg-btn active" data-vp="fluid">自适应</button>
+          <button type="button" class="seg-btn" data-vp="desktop">1440</button>
+          <button type="button" class="seg-btn" data-vp="tablet">768</button>
+          <button type="button" class="seg-btn" data-vp="mobile">390</button>
+        </div>
+
+        <div class="mode-switch" id="mode-switcher">
+          <button type="button" class="mode-btn active" data-mode="browse" title="浏览交互模式 (A 切换)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m5 3.5 10.5 6.8-4.7 1-2.5 4.2L5 3.5Z" stroke-linejoin="round"/></svg>
+            <span>浏览</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="annotate" title="标注模式：点击元素或框选区域 (快捷键 A)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m13.8 3.6 2.6 2.6-8.9 8.9-3.4.8.8-3.4 8.9-8.9Z" stroke-linejoin="round"/></svg>
+            <span>贴纸条</span>
+            <kbd>A</kbd>
+          </button>
+        </div>
+
+        <button id="btn-toggle-sidebar" class="icon-btn active" title="收起/展开右侧小纸条面板">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12.5 4v12"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace (Direct into Browser) -->
+    <div class="workspace">
+      <!-- Live Browser Stage -->
+      <section class="stage-area" id="stage-area">
+        <div id="browser-stage" class="browser-stage">
+          <div id="viewport-frame" class="viewport-frame vp-fluid">
+            <div id="viewport-label" class="viewport-label hidden">1440 × 自适应高度</div>
+            <div class="webview-container" id="webview-container">
+              <!-- <webview> mounts here -->
+              <div id="annotation-overlay" class="annotation-overlay hidden">
+                <div id="hover-box" class="hover-box hidden">
+                  <span id="hover-tag" class="hover-tag"></span>
+                </div>
+                <div id="drag-box" class="drag-box hidden"></div>
+                <div id="pins-layer" class="pins-layer"></div>
+              </div>
+
+              <div id="passive-pins-layer" class="passive-pins-layer">
+                <div id="passive-pins-inner" class="pins-layer"></div>
+              </div>
+
+              <!-- Floating Input Popover -->
+              <div id="note-popover" class="note-popover hidden">
+                <div class="popover-header">
+                  <span id="popover-badge" class="popover-num">P1-1</span>
+                  <span id="popover-element-chip" class="popover-element-chip">自由框选区域</span>
+                  <button id="popover-close" class="popover-close" title="取消 (Esc)">×</button>
+                </div>
+                <div class="popover-cats" id="popover-cats">
+                  <button type="button" class="cat-chip active" data-cat="style">样式</button>
+                  <button type="button" class="cat-chip" data-cat="layout">布局</button>
+                  <button type="button" class="cat-chip" data-cat="copy">文案</button>
+                  <button type="button" class="cat-chip" data-cat="interaction">交互</button>
+                  <button type="button" class="cat-chip" data-cat="bug">Bug</button>
+                </div>
+                <textarea
+                  id="popover-textarea"
+                  rows="3"
+                  placeholder="写下这里的问题或希望 AI 怎么改…&#10;（Enter 贴上纸条，Shift+Enter 换行）"
+                ></textarea>
+                <div class="popover-footer">
+                  <button type="button" id="popover-delete" class="btn-text-danger hidden">撕掉纸条</button>
+                  <div class="popover-footer-right">
+                    <button type="button" id="popover-cancel" class="btn-ghost-sm">取消</button>
+                    <button type="button" id="popover-save" class="btn-primary-sm">贴上纸条</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="annotate-banner" class="annotate-banner hidden">
+            <span class="pulse-dot"></span>
+            <span>贴纸条模式：<strong>点击元素</strong>吸框或<strong>拖拽</strong>框选 · 滚轮翻页 · 按 <kbd>A</kbd> 切回浏览去下一页</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Multi-Page Session + Current Page Notes + ZIP Export -->
+      <aside id="sidebar" class="sidebar">
+        <!-- Multi-page Session Strip -->
+        <div class="session-section">
+          <div class="session-top">
+            <div class="session-title-wrap">
+              <span class="session-title">已标页面</span>
+              <span id="session-summary-badge" class="session-badge">0 页 · 0 条</span>
+            </div>
+            <button id="btn-reset-session" class="btn-text-muted" title="清空本次所有页面的小纸条" disabled>新会话</button>
+          </div>
+          <div id="session-pages-strip" class="session-pages-strip">
+            <span class="session-empty-hint">一页页浏览并贴纸条，会自动按 P1、P2、P3 归档</span>
+          </div>
+        </div>
+
+        <!-- Current Page Notes Header -->
+        <div class="sidebar-header">
+          <div class="sidebar-title-row">
+            <span id="current-page-tag" class="current-page-tag">当前页</span>
+            <h2>本页纸条</h2>
+            <span id="annotation-count" class="count-badge">0</span>
+          </div>
+          <div class="sidebar-header-actions">
+            <label class="mini-toggle" title="浏览模式下是否保留页面上的标框">
+              <input type="checkbox" id="toggle-show-pins" checked />
+              <span>显示标框</span>
+            </label>
+            <button id="btn-clear-page" class="btn-text-muted" title="清空当前页纸条" disabled>清空本页</button>
+          </div>
+        </div>
+
+        <div id="annotation-list" class="annotation-list">
+          <div class="empty-list-state">
+            <div class="empty-icon">✦</div>
+            <p class="empty-title">当前页还没有贴小纸条</p>
+            <p class="empty-sub">按 <kbd>A</kbd> 键进入贴纸条模式，点选元素或拖框写下意见；切回浏览点进下一页继续贴，最后一键打包成 ZIP 给 AI。</p>
+          </div>
+        </div>
+
+        <!-- Sticky Export Dock -->
+        <div class="export-dock">
+          <div class="export-options-row">
+            <div class="segmented segmented-sm" id="capture-scope">
+              <button type="button" class="seg-btn active" data-scope="viewport">当前可见屏</button>
+              <button type="button" class="seg-btn" data-scope="fullPage">整页长图</button>
+            </div>
+            <label class="mini-toggle" title="导出图片时右侧附带文字纸条清单">
+              <input type="checkbox" id="toggle-include-legend" checked />
+              <span>附右侧清单</span>
+            </label>
+          </div>
+
+          <button id="btn-export-zip" class="btn-export-primary" disabled>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 4 14.5v-9Z"/><path d="M10 7v6m0 0-2.5-2.5M10 13l2.5-2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span id="btn-export-zip-label">一键导出全部页面 ZIP</span>
+            <kbd>⌘⇧E</kbd>
+          </button>
+
+          <div class="export-secondary-row">
+            <button id="btn-copy-image" class="btn-export-secondary" disabled title="复制当前页高清标注图到剪贴板 (⌘⇧C)">
+              <span>复制当前页图</span>
+            </button>
+            <button id="btn-copy-prompt" class="btn-export-secondary" disabled title="复制全部已标页面的汇总 Prompt (⌘⇧P)">
+              <span>复制全部 Prompt</span>
+            </button>
+          </div>
+
+          <button id="btn-preview-export" class="btn-export-subtle" disabled title="预览当前页合成图或单独保存 PNG (⌘S)">
+            <span>预览 / 保存当前页单张 PNG</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Drag & Drop Overlay -->
+    <div id="drop-overlay" class="drop-overlay hidden">
+      <div class="drop-box">
+        <div class="drop-box-icon">📂</div>
+        <div class="drop-box-title">松开即可导入并在小纸条中打开</div>
+        <div style="margin-top:8px;font-size:12.5px;color:#94a3b8;">支持 网页 HTML · PDF · Word · Excel · PPT · 图片（可多选）</div>
+      </div>
+    </div>
+
+    <!-- Export Preview Modal -->
+    <div id="preview-modal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h3>当前页标注图预览</h3>
+            <span id="preview-meta" class="modal-meta"></span>
+          </div>
+          <button id="preview-close" class="icon-btn" title="关闭">×</button>
+        </div>
+        <div class="modal-body">
+          <img id="preview-img" alt="标注合成图预览" />
+        </div>
+        <div class="modal-footer">
+          <button id="preview-copy-prompt" class="btn-outline-sm">复制全部 Prompt</button>
+          <div class="modal-footer-right">
+            <button id="preview-save-png" class="btn-outline-sm">保存单张 PNG…</button>
+            <button id="preview-copy-img" class="btn-solid-primary-sm">复制图片到剪贴板</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
