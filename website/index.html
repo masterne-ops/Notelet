@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notelet 小纸条 — 专为 AI 长报告与 Vibe Coding 打造的视觉批注浏览器</title>
+  <meta name="description" content="Notelet（小纸条）是一款免费开源的桌面视觉批注浏览器。支持网页、PDF、Word、Excel、PPT、图片，边浏览边贴小纸条，跨页自动编号，一键导出高清标注图与精准定位 Prompt 压缩包给 AI 闭环修改。" />
+  <link rel="icon" type="image/png" href="./assets/icon.png" />
+  <meta property="og:title" content="Notelet 小纸条 — 边浏览边贴纸条，一键交给 AI 改" />
+  <meta property="og:description" content="专为 AI 长报告批注与 Vibe Coding 改前端打造的开源桌面批注浏览器。支持 Windows 下载。" />
+  <meta property="og:image" content="https://fintcloud.com/notelet/assets/demo-p1.png" />
+  <meta property="og:url" content="https://fintcloud.com/notelet/" />
+  <link rel="canonical" href="https://fintcloud.com/notelet/" />
+  <style>
+    :root {
+      --bg: #faf8f4;
+      --surface: #ffffff;
+      --surface-soft: #f4f1ea;
+      --ink: #0f172a;
+      --ink-secondary: #475569;
+      --ink-muted: #64748b;
+      --border: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(15, 23, 42, 0.16);
+      --note-yellow: #ffd166;
+      --note-cream: #fff6d6;
+      --pin-rose: #f43f5e;
+      --pin-rose-hover: #e11d48;
+      --blue: #2563eb;
+      --font-sans: "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      --font-mono: "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+      background-size: 24px 24px;
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* --- Header --- */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(250, 248, 244, 0.86);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      box-shadow: 0 4px 12px rgba(245, 184, 46, 0.35);
+    }
+
+    .brand-cn {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--note-cream);
+      border: 1px solid rgba(217, 119, 6, 0.22);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+      font-size: 14px;
+      color: var(--ink-secondary);
+      font-weight: 500;
+    }
+
+    .nav-links a:hover { color: var(--ink); }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-ghost {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.14s, background 0.14s;
+    }
+
+    .btn-ghost:hover {
+      background: var(--surface-soft);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 10px;
+      border: none;
+      background: var(--pin-rose);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 6px 18px rgba(244, 63, 94, 0.28);
+      transition: transform 0.14s, background 0.14s;
+    }
+
+    .btn-primary:hover {
+      background: var(--pin-rose-hover);
+      transform: translateY(-1px);
+    }
+
+    /* --- Hero --- */
+    .hero {
+      padding: 68px 0 48px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+      margin-bottom: 24px;
+    }
+
+    .eyebrow-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+
+    .hero h1 {
+      font-size: clamp(32px, 5vw, 54px);
+      line-height: 1.18;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      max-width: 840px;
+      margin: 0 auto 20px;
+    }
+
+    .highlight {
+      position: relative;
+      display: inline-block;
+      z-index: 1;
+    }
+
+    .highlight::after {
+      content: "";
+      position: absolute;
+      left: -4px;
+      right: -4px;
+      bottom: 4px;
+      height: 14px;
+      background: var(--note-yellow);
+      border-radius: 6px;
+      z-index: -1;
+      opacity: 0.85;
+    }
+
+    .hero-sub {
+      max-width: 680px;
+      margin: 0 auto 32px;
+      font-size: 17px;
+      color: var(--ink-secondary);
+      line-height: 1.75;
+    }
+
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .btn-hero-main {
+      height: 52px;
+      padding: 0 26px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #f43f5e, #e11d48);
+      color: #ffffff;
+      font-size: 15.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 14px 32px rgba(244, 63, 94, 0.32);
+      transition: transform 0.16s, box-shadow 0.16s;
+    }
+
+    .btn-hero-main:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 18px 36px rgba(244, 63, 94, 0.4);
+    }
+
+    .btn-hero-sub {
+      height: 52px;
+      padding: 0 22px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--ink);
+      font-size: 14.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.16s, background 0.16s;
+    }
+
+    .btn-hero-sub:hover {
+      background: var(--surface-soft);
+      transform: translateY(-2px);
+    }
+
+    .hero-meta {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-bottom: 44px;
+    }
+
+    .hero-meta a {
+      color: var(--blue);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* --- Interactive Showcase Frame --- */
+    .showcase-shell {
+      background: #131722;
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: 0 32px 80px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(15, 23, 42, 0.12);
+      text-align: left;
+    }
+
+    .showcase-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 8px 12px;
+      flex-wrap: wrap;
+    }
+
+    .window-dots {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .window-dots span {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    .window-dots span:nth-child(1) { background: #ff5f57; }
+    .window-dots span:nth-child(2) { background: #febc2e; }
+    .window-dots span:nth-child(3) { background: #28c840; }
+
+    .showcase-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .showcase-tab {
+      height: 30px;
+      padding: 0 13px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .showcase-tab:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .showcase-tab.active {
+      background: var(--pin-rose);
+      border-color: var(--pin-rose);
+      color: #ffffff;
+    }
+
+    .showcase-viewport {
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0b0e16;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .showcase-pane { display: none; }
+    .showcase-pane.active { display: block; }
+
+    .showcase-pane img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .prompt-preview {
+      padding: 28px 32px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.75;
+      color: #e2e8f0;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    .prompt-preview .hl-h { color: #ffd166; font-weight: 700; }
+    .prompt-preview .hl-p { color: #fda4af; font-weight: 700; }
+    .prompt-preview .hl-c { color: #7dd3fc; }
+
+    /* --- Sections --- */
+    section.block {
+      padding: 68px 0;
+    }
+
+    .section-head {
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto 42px;
+    }
+
+    .section-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--pin-rose);
+      margin-bottom: 10px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(24px, 3.2vw, 34px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+
+    .section-head p {
+      color: var(--ink-secondary);
+      font-size: 15.5px;
+    }
+
+    /* Two Pain Points */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 22px;
+    }
+
+    .pain-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .pain-badge {
+      align-self: flex-start;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .pain-badge.amber { background: #fef3c7; color: #b45309; }
+    .pain-badge.rose { background: #ffe4e6; color: #be123c; }
+
+    .pain-card h3 {
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .pain-card p {
+      color: var(--ink-secondary);
+      font-size: 14.5px;
+    }
+
+    .pain-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-top: 6px;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .pain-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .pain-list li::before {
+      content: "✓";
+      color: #10b981;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    /* Formats Grid */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .fmt-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .fmt-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.07);
+    }
+
+    .fmt-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .fmt-pill {
+      padding: 3px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .fmt-ext {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    .fmt-card h3 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .fmt-card p {
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      line-height: 1.6;
+    }
+
+    /* Workflow Loop */
+    .loop-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 20px;
+    }
+
+    .step-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--pin-rose);
+      margin-bottom: 8px;
+    }
+
+    .step-card h3 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .step-card p {
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+    }
+
+    .zip-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 18px;
+      padding: 26px 30px;
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 28px;
+      align-items: center;
+    }
+
+    .zip-tree {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.85;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 18px 20px;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    .zip-info h3 {
+      font-size: 20px;
+      color: #ffffff;
+      margin-bottom: 10px;
+    }
+
+    .zip-info p {
+      color: #94a3b8;
+      font-size: 14px;
+      margin-bottom: 14px;
+    }
+
+    .kbd-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .kbd-chip {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+    }
+
+    .kbd-chip code {
+      font-family: var(--font-mono);
+      color: var(--note-yellow);
+      font-weight: 700;
+      margin-right: 4px;
+    }
+
+    /* Download Section */
+    .download-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 24px;
+      padding: 40px 36px;
+      box-shadow: 0 20px 54px rgba(15, 23, 42, 0.07);
+    }
+
+    .dl-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .dl-card {
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 24px;
+      background: #fcfbf9;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .dl-card.featured {
+      border-color: rgba(244, 63, 94, 0.45);
+      background: linear-gradient(180deg, #fff9fa 0%, #ffffff 100%);
+    }
+
+    .dl-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .dl-title-row h3 { font-size: 18px; font-weight: 800; }
+
+    .dl-tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #ffe4e6;
+      color: #be123c;
+    }
+
+    .dl-tag.neutral {
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .dl-desc {
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+    }
+
+    .dl-file-meta {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+      background: var(--surface-soft);
+      padding: 8px 11px;
+      border-radius: 8px;
+      word-break: break-all;
+    }
+
+    .dl-btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: auto;
+      padding-top: 6px;
+    }
+
+    .dl-btn {
+      flex: 1;
+      height: 44px;
+      border-radius: 11px;
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: transform 0.14s, filter 0.14s;
+    }
+
+    .dl-btn.primary {
+      background: var(--pin-rose);
+      color: #ffffff;
+      border: none;
+    }
+
+    .dl-btn.secondary {
+      background: var(--ink);
+      color: #ffffff;
+      border: none;
+    }
+
+    .dl-btn:hover { transform: translateY(-1px); filter: brightness(1.06); }
+
+    .copy-sha-btn {
+      height: 44px;
+      padding: 0 13px;
+      border-radius: 11px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--ink-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .copy-sha-btn:hover { background: var(--surface-soft); color: var(--ink); }
+
+    .dl-notes {
+      background: var(--note-cream);
+      border: 1px solid rgba(217, 119, 6, 0.25);
+      border-radius: 12px;
+      padding: 16px 20px;
+      font-size: 13px;
+      color: #78350f;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .dl-notes code {
+      font-family: var(--font-mono);
+      background: rgba(255, 255, 255, 0.7);
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #0f172a;
+      font-size: 12px;
+    }
+
+    /* Footer */
+    footer {
+      padding: 36px 0 48px;
+      border-top: 1px solid var(--border);
+      color: var(--ink-muted);
+      font-size: 13px;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 20px;
+    }
+
+    .footer-links a:hover { color: var(--ink); }
+
+    @media (max-width: 900px) {
+      .nav-links { display: none; }
+      .grid-2, .grid-3, .loop-grid, .dl-grid, .zip-box {
+        grid-template-columns: 1fr;
+      }
+      .download-wrap { padding: 26px 20px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <img src="./assets/icon.png" alt="Notelet 小纸条图标" />
+        <span>Notelet</span>
+        <span class="brand-cn">小纸条</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#scenarios">核心场景</a>
+        <a href="#formats">支持格式</a>
+        <a href="#workflow">修改闭环</a>
+        <a href="#download">Windows 下载</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn-ghost" href="https://github.com/masterne-ops/Notelet" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-2.1c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.66.79.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+        <a class="btn-primary" href="#download">下载 Windows 版</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <div class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span>开源免费 · v0.1.0 · Windows 10 / 11 (64 位)</span>
+        </div>
+        <h1>把繁琐的批注，在<span class="highlight">浏览的过程中</span>顺手做完</h1>
+        <p class="hero-sub">
+          专为 <strong>AI 生成长报告批注</strong> 与 <strong>Vibe Coding 改前端</strong> 打造的桌面浏览器。打开网页、PDF、Word、Excel、PPT 或图片，边看边贴小纸条，跨页自动编号，一键导出压缩包直接交给 AI 闭环修改。
+        </p>
+
+        <div class="hero-cta-row">
+          <a class="btn-hero-main" href="./downloads/Notelet-Setup-0.1.0-win-x64.exe" download>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.8 4.4v7.2H3V5.5Zm0 13 7.8 1.1v-7.1H3v6Zm8.8 1.2L21 21v-8.5h-9.2v7.2Zm0-15.4v7.3H21V3l-9.2 1.3Z"/></svg>
+            <span>下载 Windows 安装版（101.4 MB）</span>
+          </a>
+          <a class="btn-hero-sub" href="./downloads/Notelet-Portable-0.1.0-win-x64.exe" download>
+            <span>免安装便携版（101.1 MB）</span>
+          </a>
+        </div>
+        <p class="hero-meta">
+          完全离线本地运行 · GPL-3.0 开源 ·
+          <a href="https://github.com/masterne-ops/Notelet" target="_blank" rel="noopener">查看 GitHub 源码 / macOS 运行方式</a>
+        </p>
+
+        <!-- Interactive Live Output Preview -->
+        <div class="showcase-shell">
+          <div class="showcase-topbar">
+            <div class="window-dots"><span></span><span></span><span></span></div>
+            <div class="showcase-tabs" id="showcase-tabs">
+              <button type="button" class="showcase-tab active" data-pane="p1">P1 · 总览看板标注图 (2)</button>
+              <button type="button" class="showcase-tab" data-pane="p2">P2 · 边缘节点标注图 (1)</button>
+              <button type="button" class="showcase-tab" data-pane="prompt">自动生成的 PROMPT.md</button>
+            </div>
+          </div>
+          <div class="showcase-viewport">
+            <div class="showcase-pane active" data-pane="p1">
+              <img src="./assets/demo-p1.png" alt="Notelet 导出的 P1 页面高清标注合成图" />
+            </div>
+            <div class="showcase-pane" data-pane="p2">
+              <img src="./assets/demo-p2.png" alt="Notelet 导出的 P2 页面高清标注合成图" />
+            </div>
+            <div class="showcase-pane" data-pane="prompt">
+              <div class="prompt-preview"><span class="hl-h"># 小纸条 · 多页面 UI 修改清单</span>
+
+本次共检查 **2 个页面**，累计 **3 张小纸条**。
+每页的高清标注截图位于 `images/` 目录下，图中编号（如 `P1-1`、`P2-1`）与下方条目一一对应。
+
+<span class="hl-h">## P1 · NovaCloud 运维台 — 总览看板</span>
+- 标注截图：`images/P1-NovaCloud-运维台-总览看板.png`
+
+<span class="hl-p">#### P1-1 [样式] 总览页顶部按钮左右留白太小，建议改成 padding: 8px 16px</span>
+- 目标元素：<span class="hl-c">`button.btn-primary`</span>（`&lt;button.btn-primary&gt;`）
+- 元素文案：「立即新建部署任务」
+- 当前关键样式：<span class="hl-c">`font-size: 13px; background: rgb(37, 99, 235); padding: 4px 8px`</span>
+
+<span class="hl-p">#### P1-2 [文案] 深色卡片里的副标题颜色太暗，改成浅灰 #CBD5E1</span>
+- 目标元素：<span class="hl-c">`p.hero-subtitle`</span>（`&lt;p.hero-subtitle&gt;`）
+- 当前关键样式：<span class="hl-c">`font-size: 15px; color: rgb(71, 85, 105)`</span>
+
+<span class="hl-h">## P2 · NovaCloud 运维台 — 边缘节点管理</span>
+<span class="hl-p">#### P2-1 [交互] 批量升级固件按钮点击前应该弹二次确认框，避免误操作</span>
+- 目标元素：<span class="hl-c">`button.hero-btn-main`</span>（`&lt;button.hero-btn-main&gt;`）</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Scenarios -->
+    <section class="block" id="scenarios">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Core Scenarios</div>
+          <h2>专治 AI 工作流里的两大高频痛点</h2>
+          <p>AI 生成初稿只要 10 秒，但把「哪里不对」描述清楚却往往耗掉半小时。Notelet 把批注变成和浏览一样自然的动作。</p>
+        </div>
+        <div class="grid-2">
+          <div class="pain-card">
+            <span class="pain-badge amber">场景 01 · AI 长报告与文档审阅</span>
+            <h3>AI 生成的长 HTML 报告与多页文档，边看边贴</h3>
+            <p>
+              深度分析报告动辄几千字、几十张图表，直接在 HTML / PDF / Word / PPT / Excel 上做批注非常麻烦。拖进 Notelet，正常滚轮阅读，看到哪段、哪个表格不对就随手贴一张纸条。
+            </p>
+            <ul class="pain-list">
+              <li>支持整页长图与多页文档逐页归档（P1、P2、P3…）</li>
+              <li>点击 Excel 自动抓取单元格坐标（如 <code>C12</code>），点击 Word 自动抓原文</li>
+              <li>无需来回截屏拼图，审完直接导出完整修改包给 AI 重写</li>
+            </ul>
+          </div>
+
+          <div class="pain-card">
+            <span class="pain-badge rose">场景 02 · Vibe Coding 改前端</span>
+            <h3>打开 localhost 一页页过，AI 改代码不再猜位置</h3>
+            <p>
+              直接像日常浏览器一样打开 <code>localhost:3000</code> 或 <code>5173</code>，逐个页面检查细节。点击元素自动吸框，同时抓下精准 DOM 选择器与计算样式，贴给 Cursor / Antigravity / Claude 一步改准。
+            </p>
+            <ul class="pain-list">
+              <li>按 <code>A</code> 键在「正常浏览」与「贴纸条」间零延迟切换</li>
+              <li>自动抓取 CSS 选择器、元素文案、尺寸坐标与当前样式</li>
+              <li>内置自适应 / 1440 / 768 / 390 多端视口，移动端样式也能顺手标</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 Formats -->
+    <section class="block" id="formats">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Universal Import</div>
+          <h2>6 大常用格式，拖进窗口就能标</h2>
+          <p>内置离线解析与渲染引擎，无需额外安装 Office 或插件，本地文件全程不上传云端。</p>
+        </div>
+        <div class="grid-3">
+          <div class="fmt-card">
+            <div class="fmt-top">
+              <span class="fmt-pill" style="background:#0f172a;">网页 / HTML</span>
+              <span class="fmt-ext">URL · .html</span>
+            </div>
+            <h3>本地开发服务与单文件 HTML</h3>
+            <p>打开任意本地端口、线上页面或 AI 生成的 HTML 长报告，支持完整交互与精确 CSS 选择器抓取。</p>
+          </div>
+          <div class="fmt-card">
+            <div class="fmt-top">
+              <span class="fmt-pill" style="background:#ef4444;">PDF</span>
+              <span class="fmt-ext">.pdf</span>
+            </div>
+            <h3>内置离线高清逐页渲染</h3>
+            <p>内置离线 pdf.js 引擎，打开即按页翻阅并自动分配独立页码，每页截图与批注清晰对应。</p>
+          </div>
+          <div class="fmt-card">
+            <div class="fmt-top">
+              <span class="fmt-pill" style="background:#2563eb;">Word</span>
+              <span class="fmt-ext">.docx</span>
+            </div>
+            <h3>纸张排版语义视图</h3>
+            <p>保留标题、段落、表格和内嵌图片，点选任意句子或表格单元格自动把原文写进 Prompt。</p>
+          </div>
+          <div class="fmt-card">
+            <div class="fmt-top">
+              <span class="fmt-pill" style="background:#16a34a;">Excel</span>
+              <span class="fmt-ext">.xlsx · .xls · .csv</span>
+            </div>
+            <h3>多工作表 &amp; 单元格坐标定位</h3>
+            <p>支持多 Sheet 切换与合并单元格，点击单元格自动记录工作表名与坐标（如 <code>C12</code>）。</p>
+          </div>
+          <div class="fmt-card">
+            <div class="fmt-top">
+              <span class="fmt-pill" style="background:#f97316;">PPT</span>
+              <span class="fmt-ext">.pptx</span>
+            </div>
+            <h3>按原比例逐页还原幻灯片</h3>
+            <p>逐页查看标题、形状、表格与配图，点击元素自动带出页码与形状名称，改汇报 PPT 省心省力。</p>
+          </div>
+          <div class="fmt-card">
+            <div class="fmt-top">
+              <span class="fmt-pill" style="background:#0ea5e9;">图片</span>
+              <span class="fmt-ext">.png · .jpg · .webp · .svg</span>
+            </div>
+            <h3>单图审稿 &amp; 多图批量图集</h3>
+            <p>支持适应窗口与 100% 原图切换；一次拖入多张设计稿会自动组成多页图集连续贴纸条。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Workflow Loop -->
+    <section class="block" id="workflow">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Closed Loop</div>
+          <h2>4 步跑通「浏览 → 批注 → AI 修改」闭环</h2>
+        </div>
+
+        <div class="loop-grid">
+          <div class="step-card">
+            <div class="step-num">STEP 01</div>
+            <h3>直接打开或拖入</h3>
+            <p>输入网址、点「导入文件」或直接把 PDF/Word/Excel/PPT/图片拖进窗口。</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">STEP 02</div>
+            <h3>边浏览边贴纸条</h3>
+            <p>按 <code>A</code> 点选元素吸框或拖拽框选，写下修改意见，切下一页自动编 <code>P2-1</code>。</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">STEP 03</div>
+            <h3>一键导出 ZIP</h3>
+            <p>后台自动存好每页高清画面，点一下导出含全部标注图与总提示词的压缩包。</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">STEP 04</div>
+            <h3>扔给 AI 精准改</h3>
+            <p>AI 对照编号、截图与精准定位信息逐条改到位，不用再反复来回解释位置。</p>
+          </div>
+        </div>
+
+        <div class="zip-box">
+          <div class="zip-tree">notelet-20261223-133000.zip
+├── PROMPT.md                 # 全页汇总修改提示词
+├── annotations.json          # 结构化标注数据
+└── images/
+    ├── P1-总览看板.png        # 带 P1-1/P1-2 标框与右侧清单
+    ├── P2-边缘节点管理.png    # 带 P2-1 标框与右侧清单
+    └── P3-报价明细表.png      # Excel / PDF / PPT 同样支持</div>
+          <div class="zip-info">
+            <h3>一份压缩包，视觉与代码坐标全齐活</h3>
+            <p>
+              除了多页打包 ZIP，只想快速改当前页时，也可以直接一键复制单页高清标注图，到任意 AI 聊天框 <code>Ctrl+V</code> 粘贴即用。
+            </p>
+            <div class="kbd-row">
+              <span class="kbd-chip"><code>A</code> 切换浏览/贴纸条</span>
+              <span class="kbd-chip"><code>Ctrl+Shift+E</code> 导出 ZIP</span>
+              <span class="kbd-chip"><code>Ctrl+Shift+C</code> 复制当前页图</span>
+              <span class="kbd-chip"><code>Ctrl+Shift+P</code> 复制汇总 Prompt</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download Section -->
+    <section class="block" id="download">
+      <div class="container">
+        <div class="download-wrap">
+          <div class="section-head" style="margin-bottom:32px;">
+            <div class="section-kicker">Download for Windows</div>
+            <h2>下载 Notelet 小纸条 v0.1.0</h2>
+            <p>适用于 Windows 10 / Windows 11（64 位），下载即用，全部数据仅保留在你的本机。</p>
+          </div>
+
+          <div class="dl-grid">
+            <div class="dl-card featured">
+              <div class="dl-title-row">
+                <h3>Windows 安装版（Setup）</h3>
+                <span class="dl-tag">推荐</span>
+              </div>
+              <p class="dl-desc">标准安装向导，支持自选安装目录，自动创建桌面快捷方式与开始菜单入口。</p>
+              <div class="dl-file-meta">
+                文件：Notelet-Setup-0.1.0-win-x64.exe · 大小：101.4 MB<br />
+                SHA256：8317ce59863589d2158f589294424c6631aad89100ebf396adc885bf0be7b137
+              </div>
+              <div class="dl-btn-row">
+                <a class="dl-btn primary" href="./downloads/Notelet-Setup-0.1.0-win-x64.exe" download>
+                  <span>下载安装版 (.exe)</span>
+                </a>
+                <button type="button" class="copy-sha-btn" data-sha="8317ce59863589d2158f589294424c6631aad89100ebf396adc885bf0be7b137">复制 SHA256</button>
+              </div>
+            </div>
+
+            <div class="dl-card">
+              <div class="dl-title-row">
+                <h3>Windows 免安装便携版</h3>
+                <span class="dl-tag neutral">绿色单文件</span>
+              </div>
+              <p class="dl-desc">无需安装、不写系统注册表，下载后双击即可运行，适合快速体验或放 U 盘随身带。</p>
+              <div class="dl-file-meta">
+                文件：Notelet-Portable-0.1.0-win-x64.exe · 大小：101.1 MB<br />
+                SHA256：4c9f837160d9ebf43225bae8cb5d25f5164da0233a71be032f9a3ef1f0686e2d
+              </div>
+              <div class="dl-btn-row">
+                <a class="dl-btn secondary" href="./downloads/Notelet-Portable-0.1.0-win-x64.exe" download>
+                  <span>下载便携版 (.exe)</span>
+                </a>
+                <button type="button" class="copy-sha-btn" data-sha="4c9f837160d9ebf43225bae8cb5d25f5164da0233a71be032f9a3ef1f0686e2d">复制 SHA256</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="dl-notes">
+            <div><strong>💡 首次运行提示：</strong>本项目为个人开源软件，尚未购买商业代码签名证书。Windows 首次打开若弹出 SmartScreen 蓝色保护提示，点击「<strong>更多信息 → 仍要运行</strong>」即可；全部源码公开在 <a href="https://github.com/masterne-ops/Notelet" target="_blank" rel="noopener" style="text-decoration:underline;font-weight:700;">github.com/masterne-ops/Notelet</a> 欢迎审计。</div>
+            <div><strong>🍎 macOS 用户：</strong>可直接 <code>git clone https://github.com/masterne-ops/Notelet.git &amp;&amp; cd Notelet &amp;&amp; npm install &amp;&amp; npm start</code> 1 分钟本地运行。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>Notelet（小纸条） · GPL-3.0 开源免费 · 部署于 fintcloud.com/notelet</div>
+      <div class="footer-links">
+        <a href="https://github.com/masterne-ops/Notelet" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a href="https://github.com/masterne-ops/Notelet/issues" target="_blank" rel="noopener">反馈建议</a>
+        <a href="https://fintcloud.com/" target="_blank" rel="noopener">FintCloud 首页</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Interactive hero showcase tabs
+    const tabs = document.querySelectorAll('.showcase-tab');
+    const panes = document.querySelectorAll('.showcase-pane');
+    tabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.pane;
+        tabs.forEach((b) => b.classList.toggle('active', b === btn));
+        panes.forEach((p) => p.classList.toggle('active', p.dataset.pane === target));
+      });
+    });
+
+    // Copy SHA256 buttons
+    document.querySelectorAll('.copy-sha-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const sha = btn.dataset.sha;
+        try {
+          await navigator.clipboard.writeText(sha);
+          const orig = btn.textContent;
+          btn.textContent = '已复制 ✓';
+          setTimeout(() => { btn.textContent = orig; }, 1600);
+        } catch (_) {}
+      });
+    });
+  </script>
+</body>
+</html>

@@ -5,3 +5,4 @@ out/
 *.log
 .npmrc
 *.zip
+website/downloads/
