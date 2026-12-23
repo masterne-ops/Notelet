@@ -59,6 +59,11 @@ html, body {
   flex-shrink: 0;
 }
 
+.platform-win .toolbar {
+  padding-left: 14px;
+  -webkit-app-region: no-drag;
+}
+
 .toolbar button,
 .toolbar input,
 .toolbar .segmented,

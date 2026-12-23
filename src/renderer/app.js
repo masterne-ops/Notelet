@@ -252,8 +252,13 @@ function restoreSession() {
   } catch (_) {}
 }
 
+function isInternalDocUrl(url) {
+  if (!url) return false;
+  return url.includes('xiaozhitiao-doc-cache') || /^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{12}\/viewer\.html/i.test(url);
+}
+
 function saveLastUrl(url) {
-  if (!url || url.includes('xiaozhitiao-doc-cache')) return;
+  if (!url || isInternalDocUrl(url)) return;
   try {
     localStorage.setItem(STORAGE_LAST_URL_KEY, url);
   } catch (_) {}
@@ -332,7 +337,7 @@ function ensureWebview(initialUrl) {
     if (state.suppressNavigationSideEffects) return;
     if (e.title) {
       state.currentTitle = e.title;
-      if (state.currentUrl.includes('xiaozhitiao-doc-cache')) {
+      if (isInternalDocUrl(state.currentUrl)) {
         els.urlInput.value = `doc://${e.title}`;
       }
       const rec = getCurrentPageRecord();
@@ -434,7 +439,7 @@ function formatOmniboxValue(url) {
     const hash = url.slice(state.paths.demoPageUrl.length);
     return `demo://NovaCloud 演示站${hash}`;
   }
-  if (url.includes('xiaozhitiao-doc-cache') && state.currentTitle) {
+  if (isInternalDocUrl(url) && state.currentTitle) {
     return `doc://${state.currentTitle}`;
   }
   return url;
@@ -1478,11 +1483,15 @@ function bindEvents() {
     if (val.startsWith('doc://')) {
       return;
     }
-    // If user pasted a local non-HTML document path (PDF/Word/Excel/PPT/Image), auto-import it
-    const isLocalPath = val.startsWith('/') || val.startsWith('file://');
+    // If user pasted a local non-HTML document path (macOS/Linux or Windows C:\...)
+    const isLocalPath = val.startsWith('/') || val.startsWith('file://') || /^[A-Za-z]:[\\/]/.test(val);
     if (isLocalPath && !/\.html?([?#].*)?$/i.test(val)) {
       const cleanPath = val.startsWith('file://') ? decodeURIComponent(val.replace(/^file:\/\//, '')) : val;
       await importLocalPaths([cleanPath]);
+      return;
+    }
+    if (/^[A-Za-z]:[\\/]/.test(val)) {
+      await importLocalPaths([val]);
       return;
     }
     navigateTo(val);
@@ -1707,6 +1716,12 @@ function bindEvents() {
 // --- Boot: Direct into Browser ---
 async function init() {
   state.paths = await window.annotatorAPI.getPaths();
+  if (state.paths.platform !== 'darwin') {
+    document.body.classList.add('platform-win');
+    for (const kbd of document.querySelectorAll('kbd')) {
+      kbd.textContent = kbd.textContent.replace(/⌘/g, 'Ctrl+');
+    }
+  }
   restoreSession();
   bindEvents();
 

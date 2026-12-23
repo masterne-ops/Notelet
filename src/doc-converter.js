@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const http = require('http');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const { pathToFileURL } = require('url');
@@ -9,6 +10,74 @@ const XLSX = require('xlsx');
 const JSZip = require('jszip');
 
 const CACHE_ROOT = path.join(os.tmpdir(), 'xiaozhitiao-doc-cache');
+const PDFJS_ASSETS_DIR = path.join(__dirname, 'assets', 'pdfjs');
+let docServerPort = 0;
+let docServerPromise = null;
+
+const MIME_MAP = {
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.pdf': 'application/pdf',
+  '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm'
+};
+
+function startDocServer() {
+  if (docServerPromise) return docServerPromise;
+  fs.mkdirSync(CACHE_ROOT, { recursive: true });
+
+  docServerPromise = new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      try {
+        const reqPath = decodeURIComponent((req.url || '/').split('?')[0]);
+        let targetPath = '';
+        if (reqPath.startsWith('/_pdfjs/')) {
+          const rel = path.normalize(reqPath.slice('/_pdfjs/'.length)).replace(/^(\.\.[/\\])+/, '');
+          targetPath = path.join(PDFJS_ASSETS_DIR, rel);
+        } else {
+          const rel = path.normalize(reqPath.replace(/^\/+/, '')).replace(/^(\.\.[/\\])+/, '');
+          targetPath = path.join(CACHE_ROOT, rel);
+        }
+        if (!targetPath || !fs.existsSync(targetPath) || fs.statSync(targetPath).isDirectory()) {
+          res.writeHead(404);
+          res.end('Not found');
+          return;
+        }
+        const ext = path.extname(targetPath).toLowerCase();
+        res.writeHead(200, {
+          'Content-Type': MIME_MAP[ext] || 'application/octet-stream',
+          'Cache-Control': 'no-cache'
+        });
+        fs.createReadStream(targetPath).pipe(res);
+      } catch (_) {
+        res.writeHead(500);
+        res.end('Error');
+      }
+    });
+    server.listen(0, '127.0.0.1', () => {
+      docServerPort = server.address().port;
+      resolve(docServerPort);
+    });
+  });
+  return docServerPromise;
+}
+
+function getCacheUrl(dir, relFile, hash = '') {
+  if (docServerPort) {
+    const folder = path.basename(dir);
+    return `http://127.0.0.1:${docServerPort}/${encodeURIComponent(folder)}/${relFile}${hash}`;
+  }
+  return `${pathToFileURL(path.join(dir, relFile)).href}${hash}`;
+}
 
 const SUPPORTED_EXTS = {
   html: ['.html', '.htm'],
@@ -56,7 +125,9 @@ function findSoffice() {
   return findExecutable([
     '/Applications/LibreOffice.app/Contents/MacOS/soffice',
     '/opt/homebrew/bin/soffice',
-    '/usr/local/bin/soffice'
+    '/usr/local/bin/soffice',
+    'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
+    'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe'
   ]);
 }
 
@@ -315,18 +386,179 @@ async function convertImages(filePaths) {
   fs.writeFileSync(outHtml, html, 'utf8');
   const hash = items.length > 1 ? '#/image-1' : '';
   return {
-    url: `${pathToFileURL(outHtml).href}${hash}`,
+    url: getCacheUrl(dir, 'viewer.html', hash),
     title,
     kind: 'image',
     pageCount: items.length
   };
 }
 
-// --- 2. PDF Converter (via native pdftoppm) ---
+// --- 2b. Cross-Platform PDF Viewer via Offline pdf.js (Windows / zero-binary fallback) ---
+async function convertPdfWithPdfJs(filePath, kindLabel = 'PDF', accentColor = '#ef4444') {
+  await startDocServer();
+  const baseName = path.basename(filePath);
+  const dir = createCacheDir(`pdfjs-${filePath}`);
+  fs.copyFileSync(filePath, path.join(dir, 'source.pdf'));
+
+  const html = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(baseName)} - 第 1 页</title>
+  <style>
+    ${VIEWER_BASE_CSS}
+    .doc-kind { background: ${accentColor}; }
+    .pdf-stage {
+      min-height: calc(100vh - 46px);
+      padding: 24px 28px 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .pdf-page-card {
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 12px 36px rgba(15, 23, 42, 0.14);
+      overflow: hidden;
+      max-width: 980px;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+    .pdf-page-card canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .page-select {
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #0f172a;
+      font-size: 12px;
+      padding: 0 8px;
+    }
+    .loading-msg {
+      padding: 48px;
+      color: #64748b;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="doc-bar">
+    <div class="doc-bar-left">
+      <span class="doc-kind">${escapeHtml(kindLabel)}</span>
+      <span class="doc-name">${escapeHtml(baseName)}</span>
+    </div>
+    <div class="doc-nav">
+      <button id="btn-prev" class="nav-btn" disabled>← 上一页</button>
+      <select id="page-select" class="page-select"></select>
+      <button id="btn-next" class="nav-btn" disabled>下一页 →</button>
+    </div>
+  </div>
+  <main class="pdf-stage">
+    <div id="pdf-card" class="pdf-page-card" data-pdf-page="1">
+      <div id="loading-msg" class="loading-msg">正在渲染 PDF 页面…</div>
+      <canvas id="pdf-canvas" style="display:none;"></canvas>
+    </div>
+  </main>
+  <script type="module">
+    import * as pdfjsLib from '/_pdfjs/pdf.min.mjs';
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '/_pdfjs/pdf.worker.min.mjs';
+
+    const FILE_NAME = ${JSON.stringify(baseName)};
+    const canvas = document.getElementById('pdf-canvas');
+    const ctx = canvas.getContext('2d');
+    const cardEl = document.getElementById('pdf-card');
+    const loadingEl = document.getElementById('loading-msg');
+    const selEl = document.getElementById('page-select');
+    const prevBtn = document.getElementById('btn-prev');
+    const nextBtn = document.getElementById('btn-next');
+
+    let pdfDoc = null;
+    let renderToken = 0;
+
+    function getPageNum() {
+      const m = location.hash.match(/page-(\\d+)/);
+      const n = m ? parseInt(m[1], 10) : 1;
+      const total = pdfDoc ? pdfDoc.numPages : 1;
+      return Math.max(1, Math.min(total, n));
+    }
+
+    function go(n) {
+      if (!pdfDoc) return;
+      const clamped = Math.max(1, Math.min(pdfDoc.numPages, n));
+      location.hash = '#/page-' + clamped;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    async function renderPage() {
+      if (!pdfDoc) return;
+      const token = ++renderToken;
+      const n = getPageNum();
+      cardEl.setAttribute('data-pdf-page', String(n));
+      selEl.value = String(n);
+      prevBtn.disabled = n <= 1;
+      nextBtn.disabled = n >= pdfDoc.numPages;
+      document.title = FILE_NAME + ' - 第 ' + n + ' 页';
+
+      const page = await pdfDoc.getPage(n);
+      if (token !== renderToken) return;
+      const baseVp = page.getViewport({ scale: 1 });
+      const targetWidth = Math.min(980, window.innerWidth - 56);
+      const scale = Math.max(1.5, (targetWidth / baseVp.width) * (window.devicePixelRatio || 2));
+      const vp = page.getViewport({ scale });
+
+      canvas.width = Math.round(vp.width);
+      canvas.height = Math.round(vp.height);
+      loadingEl.style.display = 'none';
+      canvas.style.display = 'block';
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    }
+
+    try {
+      pdfDoc = await pdfjsLib.getDocument('./source.pdf').promise;
+      selEl.innerHTML = '';
+      for (let i = 1; i <= pdfDoc.numPages; i++) {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = '第 ' + i + ' / ' + pdfDoc.numPages + ' 页';
+        selEl.appendChild(opt);
+      }
+      prevBtn.addEventListener('click', () => go(getPageNum() - 1));
+      nextBtn.addEventListener('click', () => go(getPageNum() + 1));
+      selEl.addEventListener('change', () => go(parseInt(selEl.value, 10)));
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') go(getPageNum() - 1);
+        if (e.key === 'ArrowRight') go(getPageNum() + 1);
+      });
+      window.addEventListener('hashchange', renderPage);
+      if (!location.hash) location.hash = '#/page-1';
+      await renderPage();
+    } catch (err) {
+      loadingEl.textContent = 'PDF 加载失败：' + (err && err.message ? err.message : err);
+    }
+  </script>
+</body>
+</html>`;
+
+  const outHtml = path.join(dir, 'viewer.html');
+  fs.writeFileSync(outHtml, html, 'utf8');
+  return {
+    url: getCacheUrl(dir, 'viewer.html', '#/page-1'),
+    title: `${baseName} - 第 1 页`,
+    kind: 'pdf',
+    pageCount: 1
+  };
+}
+
+// --- 2. PDF Converter (native pdftoppm when available, else built-in offline pdf.js) ---
 async function convertPdf(filePath, kindLabel = 'PDF', accentColor = '#ef4444') {
   const pdftoppm = findPdftoppm();
   if (!pdftoppm) {
-    throw new Error('未检测到 pdftoppm，无法渲染 PDF。可通过 brew install poppler 安装。');
+    return convertPdfWithPdfJs(filePath, kindLabel, accentColor);
   }
 
   const baseName = path.basename(filePath);
@@ -476,7 +708,7 @@ async function convertPdf(filePath, kindLabel = 'PDF', accentColor = '#ef4444') 
   const outHtml = path.join(dir, 'viewer.html');
   fs.writeFileSync(outHtml, html, 'utf8');
   return {
-    url: `${pathToFileURL(outHtml).href}#/page-1`,
+    url: getCacheUrl(dir, 'viewer.html', '#/page-1'),
     title: `${baseName} - 第 1 页`,
     kind: 'pdf',
     pageCount: pageFiles.length
@@ -503,6 +735,9 @@ async function convertWord(filePath) {
     );
     bodyHtml = res.value || '<p>（文档内容为空）</p>';
   } else {
+    if (!fs.existsSync('/usr/bin/textutil')) {
+      throw new Error('Windows 下暂不支持旧版 .doc/.rtf 直接解析，请先另存为 .docx 或导出 PDF 后拖入 Notelet。');
+    }
     const rawHtmlPath = path.join(dir, 'raw.html');
     execFileSync('/usr/bin/textutil', ['-convert', 'html', '-output', rawHtmlPath, filePath], { timeout: 20000 });
     const raw = fs.readFileSync(rawHtmlPath, 'utf8');
@@ -586,7 +821,7 @@ async function convertWord(filePath) {
   const outHtml = path.join(dir, 'viewer.html');
   fs.writeFileSync(outHtml, html, 'utf8');
   return {
-    url: pathToFileURL(outHtml).href,
+    url: getCacheUrl(dir, 'viewer.html'),
     title: baseName,
     kind: 'word',
     pageCount: 1
@@ -786,7 +1021,7 @@ async function convertExcel(filePath) {
   const outHtml = path.join(dir, 'viewer.html');
   fs.writeFileSync(outHtml, html, 'utf8');
   return {
-    url: `${pathToFileURL(outHtml).href}#/sheet-1`,
+    url: getCacheUrl(dir, 'viewer.html', '#/sheet-1'),
     title: `${baseName} - ${sheets[0]?.name || 'Sheet1'}`,
     kind: 'excel',
     pageCount: sheets.length
@@ -1387,7 +1622,7 @@ async function convertPpt(filePath) {
   const outHtml = path.join(dir, 'viewer.html');
   fs.writeFileSync(outHtml, html, 'utf8');
   return {
-    url: `${pathToFileURL(outHtml).href}#/slide-1`,
+    url: getCacheUrl(dir, 'viewer.html', '#/slide-1'),
     title: `${baseName} - 第 1 页`,
     kind: 'ppt',
     pageCount: renderedSlides.length
@@ -1398,6 +1633,7 @@ async function convertPpt(filePath) {
  * Main entry: converts one or more local files into an annotatable browser URL.
  */
 async function openLocalFiles(filePaths) {
+  await startDocServer();
   const list = Array.isArray(filePaths) ? filePaths.filter(Boolean) : [filePaths].filter(Boolean);
   if (!list.length) {
     throw new Error('未选择文件');
@@ -1445,5 +1681,6 @@ module.exports = {
   ALL_EXTENSIONS,
   SUPPORTED_EXTS,
   getFileCategory,
+  startDocServer,
   openLocalFiles
 };

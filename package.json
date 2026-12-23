@@ -5,7 +5,46 @@
   "description": "Notelet (小纸条) — Visual annotation browser for AI long reports & Vibe Coding UI iteration. Pin notes across Web, PDF, Word, Excel, PPT & Images, then export a ZIP bundle with annotated screenshots + structured AI prompts.",
   "main": "src/main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis portable --x64"
+  },
+  "build": {
+    "appId": "com.fintcloud.notelet",
+    "productName": "Notelet",
+    "copyright": "Copyright © 2026 Notelet",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "LICENSE"
+    ],
+    "win": {
+      "icon": "src/assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "Notelet-${version}-win-x64-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Notelet 小纸条",
+      "artifactName": "Notelet-Setup-${version}-win-x64.${ext}"
+    },
+    "portable": {
+      "artifactName": "Notelet-Portable-${version}-win-x64.${ext}"
+    }
   },
   "repository": {
     "type": "git",
@@ -27,11 +66,13 @@
   ],
   "license": "GPL-3.0",
   "devDependencies": {
-    "electron": "^35.0.0"
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
   },
   "dependencies": {
     "jszip": "^3.10.1",
     "mammoth": "^1.12.0",
+    "pdfjs-dist": "^6.5.438",
     "xlsx": "^0.18.5"
   }
 }

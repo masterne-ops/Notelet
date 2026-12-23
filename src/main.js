@@ -1,18 +1,20 @@
-const { app, BrowserWindow, ipcMain, dialog, clipboard, nativeImage, webContents, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, clipboard, nativeImage, webContents, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const os = require('os');
-const { execFileSync } = require('child_process');
 const { pathToFileURL } = require('url');
-const { ALL_EXTENSIONS, openLocalFiles } = require('./doc-converter');
+const JSZip = require('jszip');
+const { ALL_EXTENSIONS, openLocalFiles, startDocServer } = require('./doc-converter');
 
 const APP_NAME = 'Notelet · 小纸条';
-const ICON_PATH = path.join(__dirname, 'assets', 'icon.png');
+const ICON_PATH = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 app.setName('Notelet');
 
 let mainWindow = null;
 
 function createWindow() {
+  if (process.platform !== 'darwin') {
+    Menu.setApplicationMenu(null);
+  }
   const iconImg = fs.existsSync(ICON_PATH) ? nativeImage.createFromPath(ICON_PATH) : undefined;
   mainWindow = new BrowserWindow({
     title: `${APP_NAME} — AI 视觉批注浏览器`,
@@ -22,8 +24,9 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 680,
     backgroundColor: '#0e1015',
+    autoHideMenuBar: process.platform !== 'darwin',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    trafficLightPosition: { x: 14, y: 17 },
+    trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 17 } : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -65,7 +68,8 @@ app.on('web-contents-created', (_event, contents) => {
   }
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  await startDocServer();
   if (process.platform === 'darwin' && app.dock && fs.existsSync(ICON_PATH)) {
     app.dock.setIcon(nativeImage.createFromPath(ICON_PATH));
   }
@@ -273,39 +277,31 @@ ipcMain.handle('export-session-zip', async (_event, { pages, promptMarkdown, jso
   }
 
   const zipPath = result.filePath.endsWith('.zip') ? result.filePath : `${result.filePath}.zip`;
-  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'xiaozhitiao-export-'));
-  const bundleDir = path.join(tmpBase, folderName);
-  const imagesDir = path.join(bundleDir, 'images');
+  const zip = new JSZip();
+  const root = zip.folder(folderName);
+  const imagesFolder = root.folder('images');
 
-  try {
-    fs.mkdirSync(imagesDir, { recursive: true });
-    fs.writeFileSync(path.join(bundleDir, 'PROMPT.md'), String(promptMarkdown || ''), 'utf8');
-    fs.writeFileSync(
-      path.join(bundleDir, 'annotations.json'),
-      JSON.stringify(jsonData || {}, null, 2),
-      'utf8'
-    );
+  root.file('PROMPT.md', String(promptMarkdown || ''));
+  root.file('annotations.json', JSON.stringify(jsonData || {}, null, 2));
 
-    for (const page of pages) {
-      if (page.pngDataUrl && page.filename) {
-        const base64 = page.pngDataUrl.replace(/^data:image\/png;base64,/, '');
-        fs.writeFileSync(path.join(imagesDir, page.filename), Buffer.from(base64, 'base64'));
-      }
+  for (const page of pages) {
+    if (page.pngDataUrl && page.filename) {
+      const base64 = page.pngDataUrl.replace(/^data:image\/png;base64,/, '');
+      imagesFolder.file(page.filename, Buffer.from(base64, 'base64'));
     }
-
-    if (fs.existsSync(zipPath)) {
-      fs.unlinkSync(zipPath);
-    }
-
-    execFileSync('/usr/bin/zip', ['-r', '-q', zipPath, folderName], { cwd: tmpBase });
-    shell.showItemInFolder(zipPath);
-
-    return {
-      saved: true,
-      filePath: zipPath,
-      pageCount: pages.length
-    };
-  } finally {
-    fs.rmSync(tmpBase, { recursive: true, force: true });
   }
+
+  const zipBuffer = await zip.generateAsync({
+    type: 'nodebuffer',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 6 }
+  });
+  fs.writeFileSync(zipPath, zipBuffer);
+  shell.showItemInFolder(zipPath);
+
+  return {
+    saved: true,
+    filePath: zipPath,
+    pageCount: pages.length
+  };
 });
