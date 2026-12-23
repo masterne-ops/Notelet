@@ -6,7 +6,8 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "build:win": "electron-builder --win nsis portable --x64"
+    "build:win": "electron-builder --win nsis portable --x64",
+    "build:mac": "electron-builder --mac dmg --arm64"
   },
   "build": {
     "appId": "com.fintcloud.notelet",
@@ -44,6 +45,22 @@
     },
     "portable": {
       "artifactName": "Notelet-Portable-${version}-win-x64.${ext}"
+    },
+    "mac": {
+      "icon": "src/assets/icon.icns",
+      "category": "public.app-category.developer-tools",
+      "identity": null,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["arm64"]
+        }
+      ],
+      "artifactName": "Notelet-${version}-mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "Notelet 小纸条 ${version}",
+      "artifactName": "Notelet-${version}-mac-${arch}.${ext}"
     }
   },
   "repository": {

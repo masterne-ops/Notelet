@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Notelet 小纸条 — 专为 AI 长报告与 Vibe Coding 打造的视觉批注浏览器</title>
-  <meta name="description" content="Notelet（小纸条）是一款免费开源的桌面视觉批注浏览器。支持网页、PDF、Word、Excel、PPT、图片，边浏览边贴小纸条，跨页自动编号，一键导出高清标注图与精准定位 Prompt 压缩包给 AI 闭环修改。" />
+  <meta name="description" content="Notelet（小纸条）是一款免费开源的桌面视觉批注浏览器。支持网页、PDF、Word、Excel、PPT、图片，边浏览边贴小纸条，跨页自动编号，一键导出高清标注图与精准定位 Prompt 压缩包给 AI 闭环修改。支持 macOS 与 Windows 下载。" />
   <link rel="icon" type="image/png" href="./assets/icon.png" />
   <meta property="og:title" content="Notelet 小纸条 — 边浏览边贴纸条，一键交给 AI 改" />
   <meta property="og:description" content="专为 AI 长报告批注与 Vibe Coding 改前端打造的开源桌面批注浏览器。支持 Windows 下载。" />
@@ -616,8 +616,8 @@
 
     .dl-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 20px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
       margin-bottom: 24px;
     }
 
@@ -788,14 +788,14 @@
         <a href="#scenarios">核心场景</a>
         <a href="#formats">支持格式</a>
         <a href="#workflow">修改闭环</a>
-        <a href="#download">Windows 下载</a>
+        <a href="#download">立即下载</a>
       </nav>
       <div class="nav-actions">
         <a class="btn-ghost" href="https://github.com/masterne-ops/Notelet" target="_blank" rel="noopener">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-2.1c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.66.79.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
           <span>GitHub</span>
         </a>
-        <a class="btn-primary" href="#download">下载 Windows 版</a>
+        <a class="btn-primary" href="#download">免费下载</a>
       </div>
     </div>
   </header>
@@ -806,7 +806,7 @@
       <div class="container">
         <div class="eyebrow">
           <span class="eyebrow-dot"></span>
-          <span>开源免费 · v0.1.0 · Windows 10 / 11 (64 位)</span>
+          <span>开源免费 · v0.1.0 · 支持 macOS 与 Windows</span>
         </div>
         <h1>把繁琐的批注，在<span class="highlight">浏览的过程中</span>顺手做完</h1>
         <p class="hero-sub">
@@ -816,15 +816,16 @@
         <div class="hero-cta-row">
           <a class="btn-hero-main" href="./downloads/Notelet-Setup-0.1.0-win-x64.exe" download>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.8 4.4v7.2H3V5.5Zm0 13 7.8 1.1v-7.1H3v6Zm8.8 1.2L21 21v-8.5h-9.2v7.2Zm0-15.4v7.3H21V3l-9.2 1.3Z"/></svg>
-            <span>下载 Windows 安装版（101.4 MB）</span>
+            <span>下载 Windows 版（101.4 MB）</span>
           </a>
-          <a class="btn-hero-sub" href="./downloads/Notelet-Portable-0.1.0-win-x64.exe" download>
-            <span>免安装便携版（101.1 MB）</span>
+          <a class="btn-hero-sub" href="./downloads/Notelet-0.1.0-mac-arm64.dmg" download>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.08-.52 2.72-1.3Z"/></svg>
+            <span>下载 macOS 版（Apple Silicon · 129.2 MB）</span>
           </a>
         </div>
         <p class="hero-meta">
-          完全离线本地运行 · GPL-3.0 开源 ·
-          <a href="https://github.com/masterne-ops/Notelet" target="_blank" rel="noopener">查看 GitHub 源码 / macOS 运行方式</a>
+          完全离线本地运行 · GPL-3.0 开源 · 也提供 <a href="#download">Windows 免安装便携版</a> ·
+          <a href="https://github.com/masterne-ops/Notelet" target="_blank" rel="noopener">GitHub 源码</a>
         </p>
 
         <!-- Interactive Live Output Preview -->
@@ -1030,16 +1031,16 @@
       <div class="container">
         <div class="download-wrap">
           <div class="section-head" style="margin-bottom:32px;">
-            <div class="section-kicker">Download for Windows</div>
+            <div class="section-kicker">Download Notelet</div>
             <h2>下载 Notelet 小纸条 v0.1.0</h2>
-            <p>适用于 Windows 10 / Windows 11（64 位），下载即用，全部数据仅保留在你的本机。</p>
+            <p>支持 macOS（Apple Silicon）与 Windows 10 / 11（64 位），下载即用，全部数据仅保留在你的本机。</p>
           </div>
 
           <div class="dl-grid">
             <div class="dl-card featured">
               <div class="dl-title-row">
-                <h3>Windows 安装版（Setup）</h3>
-                <span class="dl-tag">推荐</span>
+                <h3>Windows 安装版</h3>
+                <span class="dl-tag">推荐 · Win</span>
               </div>
               <p class="dl-desc">标准安装向导，支持自选安装目录，自动创建桌面快捷方式与开始菜单入口。</p>
               <div class="dl-file-meta">
@@ -1050,16 +1051,34 @@
                 <a class="dl-btn primary" href="./downloads/Notelet-Setup-0.1.0-win-x64.exe" download>
                   <span>下载安装版 (.exe)</span>
                 </a>
-                <button type="button" class="copy-sha-btn" data-sha="8317ce59863589d2158f589294424c6631aad89100ebf396adc885bf0be7b137">复制 SHA256</button>
+                <button type="button" class="copy-sha-btn" data-sha="8317ce59863589d2158f589294424c6631aad89100ebf396adc885bf0be7b137">SHA256</button>
+              </div>
+            </div>
+
+            <div class="dl-card featured">
+              <div class="dl-title-row">
+                <h3>macOS 客户端</h3>
+                <span class="dl-tag">M1 / M2 / M3 / M4</span>
+              </div>
+              <p class="dl-desc">原生 Apple Silicon 安装镜像，双击打开后拖进「应用程序」即可使用，带可爱小纸条图标。</p>
+              <div class="dl-file-meta">
+                文件：Notelet-0.1.0-mac-arm64.dmg · 大小：129.2 MB<br />
+                SHA256：bd801dfb9745e9a9bf8c8f2c2a93d2ba1d3b33eae5a9a1bd8426ce34f43540ce
+              </div>
+              <div class="dl-btn-row">
+                <a class="dl-btn primary" href="./downloads/Notelet-0.1.0-mac-arm64.dmg" download>
+                  <span>下载 macOS (.dmg)</span>
+                </a>
+                <button type="button" class="copy-sha-btn" data-sha="bd801dfb9745e9a9bf8c8f2c2a93d2ba1d3b33eae5a9a1bd8426ce34f43540ce">SHA256</button>
               </div>
             </div>
 
             <div class="dl-card">
               <div class="dl-title-row">
-                <h3>Windows 免安装便携版</h3>
-                <span class="dl-tag neutral">绿色单文件</span>
+                <h3>Windows 便携版</h3>
+                <span class="dl-tag neutral">免安装</span>
               </div>
-              <p class="dl-desc">无需安装、不写系统注册表，下载后双击即可运行，适合快速体验或放 U 盘随身带。</p>
+              <p class="dl-desc">无需安装、不写系统注册表，下载后双击即用，适合快速体验或放 U 盘随身带。</p>
               <div class="dl-file-meta">
                 文件：Notelet-Portable-0.1.0-win-x64.exe · 大小：101.1 MB<br />
                 SHA256：4c9f837160d9ebf43225bae8cb5d25f5164da0233a71be032f9a3ef1f0686e2d
@@ -1068,14 +1087,14 @@
                 <a class="dl-btn secondary" href="./downloads/Notelet-Portable-0.1.0-win-x64.exe" download>
                   <span>下载便携版 (.exe)</span>
                 </a>
-                <button type="button" class="copy-sha-btn" data-sha="4c9f837160d9ebf43225bae8cb5d25f5164da0233a71be032f9a3ef1f0686e2d">复制 SHA256</button>
+                <button type="button" class="copy-sha-btn" data-sha="4c9f837160d9ebf43225bae8cb5d25f5164da0233a71be032f9a3ef1f0686e2d">SHA256</button>
               </div>
             </div>
           </div>
 
           <div class="dl-notes">
-            <div><strong>💡 首次运行提示：</strong>本项目为个人开源软件，尚未购买商业代码签名证书。Windows 首次打开若弹出 SmartScreen 蓝色保护提示，点击「<strong>更多信息 → 仍要运行</strong>」即可；全部源码公开在 <a href="https://github.com/masterne-ops/Notelet" target="_blank" rel="noopener" style="text-decoration:underline;font-weight:700;">github.com/masterne-ops/Notelet</a> 欢迎审计。</div>
-            <div><strong>🍎 macOS 用户：</strong>可直接 <code>git clone https://github.com/masterne-ops/Notelet.git &amp;&amp; cd Notelet &amp;&amp; npm install &amp;&amp; npm start</code> 1 分钟本地运行。</div>
+            <div><strong>🪟 Windows 首次运行提示：</strong>本项目为个人开源软件，尚未购买商业代码签名证书。如遇 SmartScreen 蓝色保护提示，点击「<strong>更多信息 → 仍要运行</strong>」即可。</div>
+            <div><strong>🍎 macOS 首次打开提示：</strong>因未购买 Apple 开发者公证，拖入「应用程序」后若系统提示“已损坏”或“无法验证开发者”，在终端运行一行 <code>xattr -cr /Applications/Notelet.app</code> 即可正常打开；全部源码公开在 <a href="https://github.com/masterne-ops/Notelet" target="_blank" rel="noopener" style="text-decoration:underline;font-weight:700;">github.com/masterne-ops/Notelet</a> 欢迎审计。</div>
           </div>
         </div>
       </div>
