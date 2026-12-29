@@ -933,6 +933,128 @@ html, body {
   min-height: 0;
 }
 
+/* Project Bar */
+.project-bar {
+  padding: 10px 14px;
+  background: #0f121a;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.project-select {
+  flex: 1;
+  min-width: 0;
+  height: 29px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: #171b26;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+}
+
+.project-select:focus {
+  border-color: rgba(59, 130, 246, 0.75);
+}
+
+.project-btn {
+  height: 29px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.project-btn:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.project-btn.primary {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(59, 130, 246, 0.42);
+  color: #93c5fd;
+}
+
+.project-btn.primary:hover {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.project-btn.danger:hover {
+  background: rgba(244, 63, 94, 0.18);
+  border-color: rgba(244, 63, 94, 0.45);
+  color: #fda4af;
+}
+
+.project-editor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.project-editor input {
+  flex: 1;
+  min-width: 0;
+  height: 29px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(59, 130, 246, 0.7);
+  background: #0b0e14;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  outline: none;
+  user-select: text;
+}
+
+.btn-reset-all {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(244, 63, 94, 0.42);
+  background: rgba(244, 63, 94, 0.14);
+  color: #fda4af;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-reset-all:hover:not(:disabled) {
+  background: #f43f5e;
+  border-color: #f43f5e;
+  color: #ffffff;
+}
+
+.btn-reset-all:disabled {
+  opacity: 0.32;
+  cursor: default;
+  border-color: var(--border-subtle);
+  background: transparent;
+  color: var(--text-muted);
+}
+
 /* Multi-Page Session Section */
 .session-section {
   padding: 11px 14px 10px;
@@ -1518,11 +1640,32 @@ html, body {
   background: #0f172a;
   color: #f8fafc;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  padding: 9px 16px;
+  padding: 8px 16px;
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  max-width: 90vw;
+}
+
+.toast-action {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.toast-action:hover {
+  background: rgba(255, 255, 255, 0.26);
 }
 
 .toast.success {

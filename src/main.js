@@ -249,7 +249,7 @@ ipcMain.handle('save-image', async (_event, { dataUrl, defaultName }) => {
   return { saved: true, filePath: result.filePath };
 });
 
-ipcMain.handle('export-session-zip', async (_event, { pages, promptMarkdown, jsonData }) => {
+ipcMain.handle('export-session-zip', async (_event, { pages, promptMarkdown, jsonData, projectName }) => {
   if (!Array.isArray(pages) || !pages.length) {
     throw new Error('当前没有可导出的已标注页面');
   }
@@ -265,9 +265,14 @@ ipcMain.handle('export-session-zip', async (_event, { pages, promptMarkdown, jso
     String(now.getSeconds()).padStart(2, '0')
   ].join('');
 
-  const folderName = `notelet-${stamp}`;
+  const safeProj = String(projectName || '')
+    .replace(/[\\/:*?"<>|\r\n\t]+/g, ' ')
+    .replace(/\s+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 28);
+  const folderName = safeProj && safeProj !== '默认项目' ? `notelet-${safeProj}-${stamp}` : `notelet-${stamp}`;
   const result = await dialog.showSaveDialog(mainWindow, {
-    title: '导出全部页面标注压缩包',
+    title: '导出当前项目标注压缩包',
     defaultPath: path.join(app.getPath('desktop'), `${folderName}.zip`),
     filters: [{ name: 'ZIP 压缩包', extensions: ['zip'] }]
   });

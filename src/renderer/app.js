@@ -9,7 +9,17 @@ import {
 } from './composer.js';
 
 const STORAGE_SESSION_KEY = 'xiaozhitiao_session_v2';
+const STORAGE_PROJECTS_KEY = 'notelet_projects_v3';
 const STORAGE_LAST_URL_KEY = 'xiaozhitiao_last_url_v2';
+
+function makeDefaultProject(pages = []) {
+  return {
+    id: 'proj_default',
+    name: '默认项目',
+    createdAt: Date.now(),
+    pages
+  };
+}
 
 const state = {
   paths: null,
@@ -23,7 +33,10 @@ const state = {
   includeLegend: true,
   showPinsInBrowse: true,
   sidebarOpen: true,
-  sessionPages: [], // [{ key, pageNum, url, title, annotations, metrics, cachedCapture, updatedAt }]
+  projects: [makeDefaultProject()],
+  currentProjectId: 'proj_default',
+  projectEditorMode: null, // null | 'create' | 'rename'
+  lastResetUndo: null, // { projectId, pages }
   activeId: null,
   hoveredElement: null,
   metrics: {
@@ -104,6 +117,14 @@ const els = {
   popoverCancel: document.getElementById('popover-cancel'),
   popoverSave: document.getElementById('popover-save'),
   sidebar: document.getElementById('sidebar'),
+  projectSelect: document.getElementById('project-select'),
+  btnNewProject: document.getElementById('btn-new-project'),
+  btnRenameProject: document.getElementById('btn-rename-project'),
+  btnDeleteProject: document.getElementById('btn-delete-project'),
+  projectEditorForm: document.getElementById('project-editor-form'),
+  projectNameInput: document.getElementById('project-name-input'),
+  projectEditorSubmit: document.getElementById('project-editor-submit'),
+  projectEditorCancel: document.getElementById('project-editor-cancel'),
   sessionSummaryBadge: document.getElementById('session-summary-badge'),
   btnResetSession: document.getElementById('btn-reset-session'),
   sessionPagesStrip: document.getElementById('session-pages-strip'),
@@ -127,16 +148,31 @@ const els = {
   previewCopyPrompt: document.getElementById('preview-copy-prompt'),
   previewSavePng: document.getElementById('preview-save-png'),
   previewCopyImg: document.getElementById('preview-copy-img'),
-  toast: document.getElementById('toast')
+  toast: document.getElementById('toast'),
+  toastText: document.getElementById('toast-text'),
+  toastAction: document.getElementById('toast-action')
 };
 
 // --- Utilities ---
-function showToast(msg, type = 'default', duration = 2800) {
-  els.toast.textContent = msg;
+let toastActionHandler = null;
+function showToast(msg, type = 'default', duration = 2800, action = null) {
+  els.toastText.textContent = msg;
   els.toast.className = `toast ${type}`;
+  toastActionHandler = null;
+
+  if (action && action.label && typeof action.onClick === 'function') {
+    els.toastAction.textContent = action.label;
+    els.toastAction.classList.remove('hidden');
+    toastActionHandler = action.onClick;
+  } else {
+    els.toastAction.classList.add('hidden');
+  }
+
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     els.toast.classList.add('hidden');
+    els.toastAction.classList.add('hidden');
+    toastActionHandler = null;
   }, duration);
 }
 
@@ -168,9 +204,29 @@ function pageKeyForUrl(url) {
   }
 }
 
+function getCurrentProject() {
+  let proj = state.projects.find((p) => p.id === state.currentProjectId);
+  if (!proj) {
+    if (!state.projects.length) {
+      state.projects.push(makeDefaultProject());
+    }
+    proj = state.projects[0];
+    state.currentProjectId = proj.id;
+  }
+  return proj;
+}
+
+function getActivePages() {
+  return getCurrentProject().pages;
+}
+
+function setActivePages(pages) {
+  getCurrentProject().pages = pages;
+}
+
 function getCurrentPageRecord() {
   const key = pageKeyForUrl(state.currentUrl);
-  return state.sessionPages.find((p) => p.key === key) || null;
+  return getActivePages().find((p) => p.key === key) || null;
 }
 
 function getCurrentAnnotations() {
@@ -179,7 +235,7 @@ function getCurrentAnnotations() {
 }
 
 function getNextPageNum() {
-  return state.sessionPages.reduce((max, p) => Math.max(max, p.pageNum), 0) + 1;
+  return getActivePages().reduce((max, p) => Math.max(max, p.pageNum), 0) + 1;
 }
 
 function getCurrentPageNumForDisplay() {
@@ -204,12 +260,12 @@ function ensureCurrentPageRecord() {
     cachedCapture: null,
     updatedAt: Date.now()
   };
-  state.sessionPages.push(rec);
+  getActivePages().push(rec);
   return rec;
 }
 
 function removePageFromSession(key) {
-  state.sessionPages = state.sessionPages.filter((p) => p.key !== key);
+  setActivePages(getActivePages().filter((p) => p.key !== key));
   if (pageKeyForUrl(state.currentUrl) === key) {
     state.activeId = null;
     closePopover();
@@ -218,38 +274,195 @@ function removePageFromSession(key) {
   renderAll();
 }
 
+function switchProject(projectId) {
+  if (!state.projects.some((p) => p.id === projectId)) return;
+  state.currentProjectId = projectId;
+  state.activeId = null;
+  closePopover();
+  closeProjectEditor();
+  persistSession();
+  renderAll();
+  const proj = getCurrentProject();
+  const totalNotes = proj.pages.reduce((s, p) => s + p.annotations.length, 0);
+  showToast(`已切换到项目「${proj.name}」（${proj.pages.length} 页 · ${totalNotes} 条）`, 'default', 2200);
+}
+
+function openProjectEditor(mode) {
+  state.projectEditorMode = mode;
+  els.projectEditorForm.classList.remove('hidden');
+  if (mode === 'rename') {
+    els.projectNameInput.value = getCurrentProject().name;
+    els.projectEditorSubmit.textContent = '改名';
+  } else {
+    els.projectNameInput.value = `项目 ${state.projects.length + 1}`;
+    els.projectEditorSubmit.textContent = '创建';
+  }
+  requestAnimationFrame(() => {
+    els.projectNameInput.focus();
+    els.projectNameInput.select();
+  });
+}
+
+function closeProjectEditor() {
+  state.projectEditorMode = null;
+  els.projectEditorForm.classList.add('hidden');
+}
+
+function submitProjectEditor() {
+  const rawName = els.projectNameInput.value.trim();
+  const name = rawName || `项目 ${state.projects.length + 1}`;
+  if (state.projectEditorMode === 'rename') {
+    const proj = getCurrentProject();
+    proj.name = name;
+    closeProjectEditor();
+    persistSession();
+    renderAll();
+    showToast(`项目已重命名为「${name}」`, 'success', 2000);
+    return;
+  }
+
+  const created = {
+    id: `proj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name,
+    createdAt: Date.now(),
+    pages: []
+  };
+  state.projects.push(created);
+  state.currentProjectId = created.id;
+  state.activeId = null;
+  closePopover();
+  closeProjectEditor();
+  persistSession();
+  renderAll();
+  showToast(`✓ 已新建项目「${name}」，纸条从 P1-1 重新开始计数`, 'success', 2600);
+}
+
+function deleteCurrentProject() {
+  if (state.projects.length <= 1) return;
+  const proj = getCurrentProject();
+  const idx = state.projects.findIndex((p) => p.id === proj.id);
+  state.projects.splice(idx, 1);
+  state.currentProjectId = state.projects[Math.max(0, idx - 1)].id;
+  state.activeId = null;
+  closePopover();
+  closeProjectEditor();
+  persistSession();
+  renderAll();
+  showToast(`已删除项目「${proj.name}」`, 'default', 2200);
+}
+
+function resetCurrentProject() {
+  const proj = getCurrentProject();
+  if (!proj.pages.length) return;
+  const prevPages = [...proj.pages];
+  const prevPageCount = prevPages.length;
+  const prevNoteCount = prevPages.reduce((s, p) => s + p.annotations.length, 0);
+
+  state.lastResetUndo = {
+    projectId: proj.id,
+    projectName: proj.name,
+    pages: prevPages
+  };
+
+  proj.pages = [];
+  state.activeId = null;
+  closePopover();
+  persistSession();
+  renderAll();
+
+  showToast(
+    `已一键清零「${proj.name}」的 ${prevPageCount} 页 · ${prevNoteCount} 条纸条`,
+    'default',
+    8000,
+    {
+      label: '撤销清零',
+      onClick: () => {
+        if (!state.lastResetUndo) return;
+        const target = state.projects.find((p) => p.id === state.lastResetUndo.projectId);
+        if (target) {
+          target.pages = state.lastResetUndo.pages;
+          state.currentProjectId = target.id;
+          state.lastResetUndo = null;
+          persistSession();
+          renderAll();
+          showToast(`已恢复「${target.name}」的 ${prevPageCount} 页 · ${prevNoteCount} 条纸条`, 'success', 2400);
+        }
+      }
+    }
+  );
+}
+
+function serializePages(pages) {
+  return (pages || [])
+    .filter((p) => p.annotations && p.annotations.length > 0)
+    .map((p) => ({
+      key: p.key,
+      pageNum: p.pageNum,
+      url: p.url,
+      title: p.title,
+      annotations: p.annotations,
+      metrics: p.metrics,
+      updatedAt: p.updatedAt
+    }));
+}
+
 function persistSession() {
   try {
-    const serializable = state.sessionPages
-      .filter((p) => p.annotations && p.annotations.length > 0)
-      .map((p) => ({
-        key: p.key,
-        pageNum: p.pageNum,
-        url: p.url,
-        title: p.title,
-        annotations: p.annotations,
-        metrics: p.metrics,
-        updatedAt: p.updatedAt
-      }));
-    localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(serializable));
+    const payload = {
+      currentProjectId: state.currentProjectId,
+      projects: state.projects.map((proj) => ({
+        id: proj.id,
+        name: proj.name,
+        createdAt: proj.createdAt || Date.now(),
+        pages: serializePages(proj.pages)
+      }))
+    };
+    localStorage.setItem(STORAGE_PROJECTS_KEY, JSON.stringify(payload));
   } catch (_) {}
+}
+
+function hydratePages(rawPages) {
+  if (!Array.isArray(rawPages)) return [];
+  return rawPages
+    .filter((p) => p && p.key && Array.isArray(p.annotations) && p.annotations.length > 0)
+    .map((p, idx) => ({
+      ...p,
+      pageNum: Number(p.pageNum) || idx + 1,
+      cachedCapture: null
+    }));
 }
 
 function restoreSession() {
   try {
-    const raw = localStorage.getItem(STORAGE_SESSION_KEY);
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      state.sessionPages = parsed
-        .filter((p) => p && p.key && Array.isArray(p.annotations) && p.annotations.length > 0)
-        .map((p, idx) => ({
-          ...p,
-          pageNum: Number(p.pageNum) || idx + 1,
-          cachedCapture: null
+    const rawV3 = localStorage.getItem(STORAGE_PROJECTS_KEY);
+    if (rawV3) {
+      const parsed = JSON.parse(rawV3);
+      if (parsed && Array.isArray(parsed.projects) && parsed.projects.length > 0) {
+        state.projects = parsed.projects.map((proj, idx) => ({
+          id: proj.id || `proj_${idx}`,
+          name: proj.name || `项目 ${idx + 1}`,
+          createdAt: proj.createdAt || Date.now(),
+          pages: hydratePages(proj.pages)
         }));
+        state.currentProjectId = state.projects.some((p) => p.id === parsed.currentProjectId)
+          ? parsed.currentProjectId
+          : state.projects[0].id;
+        return;
+      }
     }
-  } catch (_) {}
+
+    // Migrate legacy v2 single-session data into default project
+    const rawV2 = localStorage.getItem(STORAGE_SESSION_KEY);
+    if (rawV2) {
+      const pages = hydratePages(JSON.parse(rawV2));
+      state.projects = [makeDefaultProject(pages)];
+      state.currentProjectId = state.projects[0].id;
+      persistSession();
+    }
+  } catch (_) {
+    state.projects = [makeDefaultProject()];
+    state.currentProjectId = state.projects[0].id;
+  }
 }
 
 function isInternalDocUrl(url) {
@@ -963,7 +1176,7 @@ function deleteAnnotation(id) {
   if (state.popover.editingId === id) closePopover();
 
   if (rec.annotations.length === 0) {
-    state.sessionPages = state.sessionPages.filter((p) => p.key !== rec.key);
+    setActivePages(getActivePages().filter((p) => p.key !== rec.key));
   } else {
     scheduleCurrentPageSnapshot();
   }
@@ -1066,8 +1279,24 @@ function renderPins() {
   syncPinsTransform();
 }
 
+function renderProjectBar() {
+  const current = getCurrentProject();
+  els.projectSelect.innerHTML = '';
+  for (const proj of state.projects) {
+    const pageCount = proj.pages.length;
+    const noteCount = proj.pages.reduce((s, p) => s + p.annotations.length, 0);
+    const opt = document.createElement('option');
+    opt.value = proj.id;
+    opt.textContent = `📁 ${proj.name}（${pageCount}页·${noteCount}条）`;
+    opt.selected = proj.id === current.id;
+    els.projectSelect.appendChild(opt);
+  }
+  els.btnDeleteProject.classList.toggle('hidden', state.projects.length <= 1);
+}
+
 function renderSessionStrip() {
-  const pages = [...state.sessionPages].sort((a, b) => a.pageNum - b.pageNum);
+  renderProjectBar();
+  const pages = [...getActivePages()].sort((a, b) => a.pageNum - b.pageNum);
   const totalNotes = pages.reduce((sum, p) => sum + p.annotations.length, 0);
   const curKey = pageKeyForUrl(state.currentUrl);
 
@@ -1077,8 +1306,8 @@ function renderSessionStrip() {
   els.btnCopyPrompt.disabled = totalNotes === 0;
 
   els.btnExportZipLabel.textContent = pages.length > 0
-    ? `一键导出 ZIP（${pages.length} 页 · ${totalNotes} 条）`
-    : '一键导出全部页面 ZIP';
+    ? `导出当前项目 ZIP（${pages.length} 页 · ${totalNotes} 条）`
+    : '一键导出当前项目 ZIP';
 
   if (!pages.length) {
     els.sessionPagesStrip.innerHTML = '<span class="session-empty-hint">一页页浏览并贴纸条，会自动按 P1、P2、P3 归档</span>';
@@ -1256,12 +1485,13 @@ function loadUrlAndWaitInWebview(url) {
 
 async function handleExportZip() {
   if (state.isExporting) return;
-  const pages = [...state.sessionPages]
+  const proj = getCurrentProject();
+  const pages = [...proj.pages]
     .filter((p) => p.annotations && p.annotations.length > 0)
     .sort((a, b) => a.pageNum - b.pageNum);
 
   if (!pages.length) {
-    showToast('请先在至少一个页面上贴小纸条', 'default');
+    showToast('当前项目还没有贴小纸条', 'default');
     return;
   }
 
@@ -1338,10 +1568,11 @@ async function handleExportZip() {
       state.suppressNavigationSideEffects = false;
     }
 
-    const promptMarkdown = buildMultiPagePrompt(exportedPages);
+    const promptMarkdown = buildMultiPagePrompt(exportedPages, proj.name);
     const jsonData = {
       exportedAt: new Date().toISOString(),
-      tool: '小纸条',
+      tool: 'Notelet（小纸条）',
+      projectName: proj.name,
       totalPages: exportedPages.length,
       totalNotes: exportedPages.reduce((s, p) => s + p.annotations.length, 0),
       pages: exportedPages.map((p) => ({
@@ -1361,6 +1592,7 @@ async function handleExportZip() {
     };
 
     const res = await window.annotatorAPI.exportSessionZip({
+      projectName: proj.name,
       pages: exportedPages.map((p) => ({
         filename: p.filename,
         pngDataUrl: p.pngDataUrl
@@ -1371,7 +1603,15 @@ async function handleExportZip() {
 
     if (res && res.saved) {
       await window.annotatorAPI.copyText(promptMarkdown);
-      showToast(`✓ 已导出压缩包（含 ${exportedPages.length} 页截图 + PROMPT.md），汇总提示词也已复制到剪贴板！`, 'success', 4200);
+      showToast(
+        `✓ 已导出「${proj.name}」（${exportedPages.length} 页 + PROMPT.md），提示词已复制`,
+        'success',
+        9000,
+        {
+          label: '清零本项目',
+          onClick: () => resetCurrentProject()
+        }
+      );
     }
   } catch (err) {
     showToast(`导出 ZIP 失败：${err.message || err}`, 'error', 3800);
@@ -1404,7 +1644,8 @@ async function handleCopyCurrentImage() {
 }
 
 async function handleCopyAllPrompt() {
-  const pages = [...state.sessionPages]
+  const proj = getCurrentProject();
+  const pages = [...proj.pages]
     .filter((p) => p.annotations && p.annotations.length > 0)
     .sort((a, b) => a.pageNum - b.pageNum);
 
@@ -1419,12 +1660,12 @@ async function handleCopyAllPrompt() {
       ...p,
       filename: `P${p.pageNum}-${sanitizeFilename(p.title || formatDisplayUrl(p.url), `page-${p.pageNum}`)}.png`
     }));
-    prompt = buildMultiPagePrompt(prepared);
+    prompt = buildMultiPagePrompt(prepared, proj.name);
   }
 
   await window.annotatorAPI.copyText(prompt);
   const totalNotes = pages.reduce((s, p) => s + p.annotations.length, 0);
-  showToast(`✓ 已复制全部 Prompt（${pages.length} 页 · ${totalNotes} 张纸条）`, 'success', 3000);
+  showToast(`✓ 已复制「${proj.name}」Prompt（${pages.length} 页 · ${totalNotes} 张纸条）`, 'success', 3000);
 }
 
 async function handleOpenPreview() {
@@ -1534,6 +1775,33 @@ function bindEvents() {
     renderPins();
   });
 
+  els.toastAction.addEventListener('click', () => {
+    if (typeof toastActionHandler === 'function') {
+      const fn = toastActionHandler;
+      toastActionHandler = null;
+      fn();
+    }
+  });
+
+  // Project controls
+  els.projectSelect.addEventListener('change', (e) => {
+    switchProject(e.target.value);
+  });
+  els.btnNewProject.addEventListener('click', () => openProjectEditor('create'));
+  els.btnRenameProject.addEventListener('click', () => openProjectEditor('rename'));
+  els.btnDeleteProject.addEventListener('click', deleteCurrentProject);
+  els.projectEditorCancel.addEventListener('click', closeProjectEditor);
+  els.projectEditorForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitProjectEditor();
+  });
+  els.projectNameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeProjectEditor();
+    }
+  });
+
   els.btnClearPage.addEventListener('click', () => {
     const rec = getCurrentPageRecord();
     if (!rec) return;
@@ -1541,15 +1809,7 @@ function bindEvents() {
     showToast(`已清空 P${rec.pageNum} 的纸条`, 'default', 1800);
   });
 
-  els.btnResetSession.addEventListener('click', () => {
-    if (!state.sessionPages.length) return;
-    state.sessionPages = [];
-    state.activeId = null;
-    closePopover();
-    persistSession();
-    renderAll();
-    showToast('已新建空白会话，所有页面纸条已清空', 'default', 2200);
-  });
+  els.btnResetSession.addEventListener('click', resetCurrentProject);
 
   els.captureScope.addEventListener('click', (e) => {
     const btn = e.target.closest('.seg-btn');
@@ -1656,7 +1916,13 @@ function bindEvents() {
 
     if (mod && e.shiftKey && e.key.toLowerCase() === 'e') {
       e.preventDefault();
-      if (state.sessionPages.length) handleExportZip();
+      if (getActivePages().length) handleExportZip();
+      return;
+    }
+
+    if (mod && e.shiftKey && e.key === 'Backspace' && !isTyping) {
+      e.preventDefault();
+      if (getActivePages().length) resetCurrentProject();
       return;
     }
 
@@ -1668,7 +1934,7 @@ function bindEvents() {
 
     if (mod && e.shiftKey && e.key.toLowerCase() === 'p') {
       e.preventDefault();
-      if (state.sessionPages.length) handleCopyAllPrompt();
+      if (getActivePages().length) handleCopyAllPrompt();
       return;
     }
 
@@ -1684,7 +1950,7 @@ function bindEvents() {
         e.preventDefault();
         rec.annotations.pop();
         if (rec.annotations.length === 0) {
-          state.sessionPages = state.sessionPages.filter((p) => p.key !== rec.key);
+          setActivePages(getActivePages().filter((p) => p.key !== rec.key));
         } else {
           scheduleCurrentPageSnapshot();
         }

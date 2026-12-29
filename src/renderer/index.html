@@ -129,16 +129,31 @@
         </div>
       </section>
 
-      <!-- Right Sidebar: Multi-Page Session + Current Page Notes + ZIP Export -->
+      <!-- Right Sidebar: Project Switcher + Multi-Page Session + Current Page Notes + ZIP Export -->
       <aside id="sidebar" class="sidebar">
+        <!-- Project Bar -->
+        <div class="project-bar">
+          <div class="project-row">
+            <select id="project-select" class="project-select" title="切换标注项目（各项目页码与导出完全独立）"></select>
+            <button id="btn-new-project" class="project-btn primary" title="新建独立项目（从 P1-1 重新开始）">+ 新建</button>
+            <button id="btn-rename-project" class="project-btn" title="重命名当前项目">✎</button>
+            <button id="btn-delete-project" class="project-btn danger hidden" title="删除当前项目">×</button>
+          </div>
+          <form id="project-editor-form" class="project-editor hidden">
+            <input id="project-name-input" type="text" maxlength="28" placeholder="输入项目名，如：官网改版 / 竞品PPT…" />
+            <button type="submit" id="project-editor-submit" class="project-btn primary">确定</button>
+            <button type="button" id="project-editor-cancel" class="project-btn">取消</button>
+          </form>
+        </div>
+
         <!-- Multi-page Session Strip -->
         <div class="session-section">
           <div class="session-top">
             <div class="session-title-wrap">
-              <span class="session-title">已标页面</span>
+              <span class="session-title">本项目已标页面</span>
               <span id="session-summary-badge" class="session-badge">0 页 · 0 条</span>
             </div>
-            <button id="btn-reset-session" class="btn-text-muted" title="清空本次所有页面的小纸条" disabled>新会话</button>
+            <button id="btn-reset-session" class="btn-reset-all" title="一键清零当前项目的所有已标页面与纸条（支持撤销）" disabled>一键清零</button>
           </div>
           <div id="session-pages-strip" class="session-pages-strip">
             <span class="session-empty-hint">一页页浏览并贴纸条，会自动按 P1、P2、P3 归档</span>
@@ -236,8 +251,11 @@
       </div>
     </div>
 
-    <!-- Toast -->
-    <div id="toast" class="toast hidden"></div>
+    <!-- Toast (supports optional action button such as Undo Reset) -->
+    <div id="toast" class="toast hidden">
+      <span id="toast-text"></span>
+      <button id="toast-action" class="toast-action hidden" type="button"></button>
+    </div>
   </div>
 
   <script type="module" src="app.js"></script>

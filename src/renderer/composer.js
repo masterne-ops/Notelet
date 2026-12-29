@@ -535,10 +535,13 @@ export function buildStructuredPrompt(annotations, meta = {}, pageNum = 1) {
 /**
  * Build comprehensive multi-page AI Markdown prompt for ZIP export.
  */
-export function buildMultiPagePrompt(exportedPages) {
+export function buildMultiPagePrompt(exportedPages, projectName = '') {
   const totalNotes = exportedPages.reduce((sum, p) => sum + p.annotations.length, 0);
   const lines = [];
-  lines.push('# 小纸条 · 多页面 UI 修改清单');
+  const heading = projectName && projectName !== '默认项目'
+    ? `# 小纸条 · 「${projectName}」多页面修改清单`
+    : '# 小纸条 · 多页面 UI 修改清单';
+  lines.push(heading);
   lines.push('');
   lines.push(`本次共检查 **${exportedPages.length} 个页面**，累计 **${totalNotes} 张小纸条**。`);
   lines.push('每页的高清标注截图位于 `images/` 目录下，图中编号（如 `P1-1`、`P2-1`）与下方条目一一对应，请按页面逐条修改。');
