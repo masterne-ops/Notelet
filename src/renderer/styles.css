@@ -511,6 +511,64 @@ html, body {
   color: var(--text-secondary);
 }
 
+/* Blank Cleared Canvas */
+.blank-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  background:
+    radial-gradient(circle at 25% 25%, rgba(255, 209, 102, 0.06), transparent 48%),
+    radial-gradient(circle at 80% 80%, rgba(244, 63, 94, 0.05), transparent 48%),
+    #0b0d12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+}
+
+.blank-card {
+  width: 100%;
+  max-width: 460px;
+  text-align: center;
+  background: rgba(22, 26, 36, 0.92);
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  padding: 36px 32px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+}
+
+.blank-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+  box-shadow: 0 8px 22px rgba(245, 184, 46, 0.28);
+}
+
+.blank-card h2 {
+  font-size: 19px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 10px;
+}
+
+.blank-card p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.65;
+  margin-bottom: 22px;
+}
+
+.blank-card strong {
+  color: #f8fafc;
+}
+
+.blank-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
 /* Browser Stage */
 .browser-stage {
   flex: 1;

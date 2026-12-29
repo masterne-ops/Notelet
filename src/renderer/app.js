@@ -95,6 +95,9 @@ const els = {
   viewportSwitcher: document.getElementById('viewport-switcher'),
   modeSwitcher: document.getElementById('mode-switcher'),
   btnToggleSidebar: document.getElementById('btn-toggle-sidebar'),
+  blankCanvas: document.getElementById('blank-canvas'),
+  blankImportBtn: document.getElementById('blank-import-btn'),
+  blankDemoBtn: document.getElementById('blank-demo-btn'),
   browserStage: document.getElementById('browser-stage'),
   viewportFrame: document.getElementById('viewport-frame'),
   viewportLabel: document.getElementById('viewport-label'),
@@ -332,6 +335,9 @@ function submitProjectEditor() {
   state.activeId = null;
   closePopover();
   closeProjectEditor();
+  if (isInternalDocUrl(state.currentUrl)) {
+    clearCanvasToBlank();
+  }
   persistSession();
   renderAll();
   showToast(`✓ 已新建项目「${name}」，纸条从 P1-1 重新开始计数`, 'success', 2600);
@@ -351,45 +357,80 @@ function deleteCurrentProject() {
   showToast(`已删除项目「${proj.name}」`, 'default', 2200);
 }
 
+function clearCanvasToBlank() {
+  closePopover();
+  hideHoverBox();
+  hideDragBox();
+  if (state.mode === 'annotate') {
+    setMode('browse');
+  }
+  state.currentUrl = '';
+  state.currentTitle = '';
+  state.activeId = null;
+  els.urlInput.value = '';
+  els.blankCanvas.classList.remove('hidden');
+
+  if (state.webview) {
+    state.suppressNavigationSideEffects = true;
+    try {
+      state.webview.loadURL('about:blank');
+    } catch (_) {}
+    setTimeout(() => {
+      state.suppressNavigationSideEffects = false;
+      updateNavButtons();
+    }, 180);
+  }
+}
+
 function resetCurrentProject() {
   const proj = getCurrentProject();
-  if (!proj.pages.length) return;
+  const hasNotes = proj.pages.length > 0;
+  const hasCanvas = Boolean(state.currentUrl);
+  if (!hasNotes && !hasCanvas) return;
+
   const prevPages = [...proj.pages];
+  const prevUrl = state.currentUrl;
+  const prevTitle = state.currentTitle;
   const prevPageCount = prevPages.length;
   const prevNoteCount = prevPages.reduce((s, p) => s + p.annotations.length, 0);
 
   state.lastResetUndo = {
     projectId: proj.id,
     projectName: proj.name,
-    pages: prevPages
+    pages: prevPages,
+    url: prevUrl,
+    title: prevTitle
   };
 
   proj.pages = [];
-  state.activeId = null;
-  closePopover();
+  clearCanvasToBlank();
   persistSession();
   renderAll();
 
-  showToast(
-    `已一键清零「${proj.name}」的 ${prevPageCount} 页 · ${prevNoteCount} 条纸条`,
-    'default',
-    8000,
-    {
-      label: '撤销清零',
-      onClick: () => {
-        if (!state.lastResetUndo) return;
-        const target = state.projects.find((p) => p.id === state.lastResetUndo.projectId);
-        if (target) {
-          target.pages = state.lastResetUndo.pages;
-          state.currentProjectId = target.id;
-          state.lastResetUndo = null;
-          persistSession();
-          renderAll();
-          showToast(`已恢复「${target.name}」的 ${prevPageCount} 页 · ${prevNoteCount} 条纸条`, 'success', 2400);
+  const summaryMsg = hasNotes
+    ? `已清零「${proj.name}」的底图及 ${prevPageCount} 页 · ${prevNoteCount} 条纸条`
+    : '已清零当前底图画布';
+
+  showToast(summaryMsg, 'default', 8000, {
+    label: '撤销清零',
+    onClick: () => {
+      if (!state.lastResetUndo) return;
+      const undo = state.lastResetUndo;
+      const target = state.projects.find((p) => p.id === undo.projectId);
+      if (target) {
+        target.pages = undo.pages;
+        state.currentProjectId = target.id;
+        state.lastResetUndo = null;
+        if (undo.url) {
+          state.currentTitle = undo.title || '';
+          navigateTo(undo.url);
         }
+        persistSession();
+        renderAll();
+        showToast(`已恢复「${target.name}」的底图与全部纸条`, 'success', 2400);
       }
     }
-  );
+  });
 }
 
 function serializePages(pages) {
@@ -715,6 +756,7 @@ function navigateTo(rawUrl) {
   const url = normalizeUrl(rawUrl);
   if (!url) return;
 
+  els.blankCanvas.classList.add('hidden');
   const prevKey = pageKeyForUrl(state.currentUrl);
   const nextKey = pageKeyForUrl(url);
   state.currentUrl = url;
@@ -733,8 +775,8 @@ function navigateTo(rawUrl) {
 
 // --- Mode & Viewport Controls ---
 function setMode(nextMode) {
-  if (nextMode === 'annotate' && !state.webview) {
-    showToast('请先打开一个页面再贴纸条', 'default');
+  if (nextMode === 'annotate' && (!state.webview || !state.currentUrl)) {
+    showToast('请先打开页面或拖入文件再贴纸条', 'default');
     return;
   }
   state.mode = nextMode;
@@ -1301,7 +1343,7 @@ function renderSessionStrip() {
   const curKey = pageKeyForUrl(state.currentUrl);
 
   els.sessionSummaryBadge.textContent = `${pages.length} 页 · ${totalNotes} 条`;
-  els.btnResetSession.disabled = pages.length === 0;
+  els.btnResetSession.disabled = pages.length === 0 && !state.currentUrl;
   els.btnExportZip.disabled = pages.length === 0;
   els.btnCopyPrompt.disabled = totalNotes === 0;
 
@@ -1742,12 +1784,19 @@ function bindEvents() {
   els.btnForward.addEventListener('click', () => state.webview?.canGoForward() && state.webview.goForward());
   els.btnReload.addEventListener('click', () => state.webview?.reload());
 
-  els.btnOpenFile.addEventListener('click', async () => {
+  const openFilePicker = async () => {
     try {
       const res = await window.annotatorAPI.openFileDialog();
       if (res) await openImportedResult(res);
     } catch (err) {
       showToast(`导入失败：${err.message || err}`, 'error', 4200);
+    }
+  };
+  els.btnOpenFile.addEventListener('click', openFilePicker);
+  els.blankImportBtn.addEventListener('click', openFilePicker);
+  els.blankDemoBtn.addEventListener('click', () => {
+    if (state.paths?.demoPageUrl) {
+      navigateTo(`${state.paths.demoPageUrl}#/overview`);
     }
   });
 
@@ -1922,7 +1971,7 @@ function bindEvents() {
 
     if (mod && e.shiftKey && e.key === 'Backspace' && !isTyping) {
       e.preventDefault();
-      if (getActivePages().length) resetCurrentProject();
+      if (getActivePages().length || state.currentUrl) resetCurrentProject();
       return;
     }
 

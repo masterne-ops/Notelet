@@ -75,6 +75,19 @@
     <div class="workspace">
       <!-- Live Browser Stage -->
       <section class="stage-area" id="stage-area">
+        <!-- Blank Cleared Canvas -->
+        <div id="blank-canvas" class="blank-canvas hidden">
+          <div class="blank-card">
+            <img class="blank-icon" src="../assets/icon.png" alt="Notelet" />
+            <h2>画布已清零</h2>
+            <p>直接把新的 <strong>图片 / PDF / Word / Excel / PPT / HTML</strong> 拖进窗口，或在上方地址栏输入网址开始新一轮标注。</p>
+            <div class="blank-actions">
+              <button id="blank-import-btn" class="btn-solid-primary" type="button">导入本地文件</button>
+              <button id="blank-demo-btn" class="btn-outline" type="button">打开演示站</button>
+            </div>
+          </div>
+        </div>
+
         <div id="browser-stage" class="browser-stage">
           <div id="viewport-frame" class="viewport-frame vp-fluid">
             <div id="viewport-label" class="viewport-label hidden">1440 × 自适应高度</div>
