@@ -10,8 +10,17 @@
 </p>
 
 <p align="center">
+  <a href="https://fintcloud.com/notelet/"><img src="https://img.shields.io/badge/Download-macOS%20%26%20Windows-F43F5E?style=flat" alt="Download" /></a>
   <a href="https://github.com/masterne-ops/Notelet"><img src="https://img.shields.io/badge/Electron-35-47848F?logo=electron&logoColor=white" alt="Electron" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="GPL-3.0 License" /></a>
+</p>
+
+<p align="center">
+  <strong>官网与客户端下载（macOS / Windows）：</strong><a href="https://fintcloud.com/notelet/">https://fintcloud.com/notelet/</a>
+</p>
+
+<p align="center">
+  <img src="website/assets/demo-p1.png" width="90%" alt="Notelet 导出标注图示例" />
 </p>
 
 ---
@@ -36,14 +45,16 @@
 | 格式 | 支持后缀 | 专属审阅与 AI 精准定位 |
 | :--- | :--- | :--- |
 | **网页 / HTML** | URL、`.html` / `.htm` | 正常浏览交互，自动抓 `CSS 选择器`、元素文本、坐标与计算样式 |
-| **PDF** | `.pdf` | 调用 `pdftoppm` 高清逐页渲染（`#/page-1`、`#/page-2`…），每页独立编号 |
+| **PDF** | `.pdf` | 内置离线 `pdf.js` 与 `pdftoppm` 高清逐页渲染（`#/page-1`、`#/page-2`…），Windows/macOS 零依赖直接打开 |
 | **Word** | `.docx` / `.doc` / `.rtf` | 保留标题、段落、表格和内嵌图片，点击段落或单元格即抓原文 |
 | **Excel** | `.xlsx` / `.xls` / `.csv` / `.tsv` | 多 Sheet 标签切换，保留合并单元格，点击自动记录单元格坐标（如 `td[data-sheet="报价明细"][data-cell="C12"]`） |
 | **PPT** | `.pptx`（如安装 LibreOffice 自动支持 `.ppt` 全要素转图） | 按原画布比例逐页还原文字、形状、配色、表格与图片，自动抓取页码与形状名称 |
 | **图片** | `.png` / `.jpg` / `.webp` / `.gif` / `.svg` 等 | 支持「适应窗口 / 100% 原图」；一次拖入多张图片自动组成多页图集 |
 
-### 2. 丝滑贴纸条体验
+### 2. 丝滑贴纸条、多项目隔离与一键清零
 - **浏览 / 贴纸条一键切换（`A` 键）**：浏览模式正常点击翻页；贴纸条模式支持**单击元素自动吸框**或**拖拽自由框选**，松手即弹输入框。
+- **多项目管理**：顶部支持新建、切换、重命名与删除独立项目，不同任务的页码与标注互不串页，导出 ZIP 只打包当前项目并自动带上项目名。
+- **一键清零（含底图，支持撤销）**：点「一键清零」（或 `⌘⇧Backspace` / `Ctrl+Shift+Backspace`）同时清空纸条清单与当前底图画布，8 秒内可一键「撤销清零」完整恢复。
 - **跨页面独立编号 & 自动抓图**：第 1 页自动标 `P1-1`、`P1-2`，点进第 2 页自动标 `P2-1`、`P2-2`，后台静默缓存每页高清快照，切走页面状态也不丢失。
 - **多端视口切换**：内置 `自适应` / `桌面 1440` / `平板 768` / `手机 390` 视口。
 - **像素级合成**：基于 Electron 原生 `capturePage()` 截屏（无 `html2canvas` 错位发糊），支持「当前可见屏」与「整页长图」（自动防固定顶栏重影拼接）。
@@ -66,17 +77,24 @@ notelet-20261223-133000/
 
 ## 快速开始（Quick Start）
 
-### 环境要求
-- Node.js >= 18
-- macOS（推荐；PDF 渲染依赖 `poppler`，可通过 `brew install poppler` 安装；如需旧版 `.ppt` 或复杂 SmartArt 高保真转图，可选装 `brew install --cask libreoffice`）
+### 直接下载安装包
+前往官网 **[https://fintcloud.com/notelet/](https://fintcloud.com/notelet/)** 直接下载：
+- **macOS（Apple Silicon）**：`.dmg` 安装包
+- **Windows（64 位）**：安装版 Setup `.exe` / 免安装便携版 `.exe`
 
-### 安装并运行
+### 从源码运行 / 打包
 
 ```bash
 git clone https://github.com/masterne-ops/Notelet.git
 cd Notelet
 npm install
 npm start
+```
+
+打包安装包：
+```bash
+npm run build:mac   # 构建 macOS .dmg
+npm run build:win   # 构建 Windows 安装版 + 便携版 .exe
 ```
 
 > **中国大陆网络提示**：如果下载 Electron 二进制较慢，可使用镜像加速：
@@ -92,7 +110,8 @@ npm start
 | :--- | :--- |
 | `A` | 切换「浏览模式」与「贴纸条模式」 |
 | `Enter` / `Shift + Enter` | 弹窗内保存纸条 / 换行 |
-| `⌘ + Shift + E` | 一键导出全部已标页面 ZIP 压缩包 |
+| `⌘ + Shift + E` | 一键导出当前项目 ZIP 压缩包 |
+| `⌘ + Shift + Backspace` | 一键清零当前项目纸条与底图（支持 8 秒内撤销） |
 | `⌘ + Shift + C` | 复制当前页高清标注图到剪贴板 |
 | `⌘ + Shift + P` | 复制全部已标页面汇总 Prompt |
 | `⌘ + S` | 预览 / 保存当前页单张 PNG |
